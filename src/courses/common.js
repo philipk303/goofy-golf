@@ -22,7 +22,7 @@ export function scatter(k, lv, makers, n, { seed = 5, margin = 1.2, spread = 11,
     if (pts.some(p => Math.hypot(p[0] - x, p[1] - z) < R + margin + (z < lv.tee.z + 2 ? 1.5 : 0))) continue;
     if (lv.layers.some(L => { const [q, w] = L.edges[0].pts[0]; return false && q + w; })) continue;
     if (lv.def.layers.some(L => L.shapes.some(s => inside(s, x, z)))) continue;
-    if ((lv.def.rides || []).some(rd => rd.path.some(p => Math.hypot(p[0] - x, p[2] - z) < R + .8))) continue;
+    if (lv.rides.some(rd => rd.curve.pts.some(p => Math.hypot(p[0] - x, p[2] - z) < R + .8))) continue;
     if (used.some(u => Math.hypot(u[0] - x, u[1] - z) < u[2] + R)) continue;
     used.push([x, z, R]); const o = m.make(k, r); k.add(o, x, m.y ?? y, z, m.turn ? r() * TAU : F + (r() - .5) * .8, .85 + r() * .4); if (m.after) m.after(k, o, r);
     made++;

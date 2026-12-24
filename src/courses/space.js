@@ -48,8 +48,9 @@ export default {
       decor(k) { const s = k.text('1,000,000 pts (points mean nothing)', .7, '#fff', { stroke: '#ff3fa4' }); k.add(s, 0, 4, 19, F); k.live(s, t => { s.position.y = 4 + sin(t * 2) * .15; }); const a = k.add(alien('#ff9f5a')(k), 7, -.5, 10, F + .6, 1.6); k.bob(a, .15, 5); }
     },
     {
-      name: 'A Very Hungry Hole', par: 3, joke: 'It really sucks here. Literally.', tee: [0, 0], cup: [0, 18.2], seed: 3,
+      name: 'A Very Hungry Hole', par: 3, joke: 'It really sucks here. Literally.', tip: 'Alien goo makes your ball sticky, so the black hole cannot tug it as far.', tee: [0, 0], cup: [0, 18.2], seed: 3,
       layers: [{ shapes: [box(-1.5, -1.2, 1.5, 4), ellipse(0, 10.6, 6.4, 7.8, 60), circle(0, 18, 2.6)], tex: NEON, railc: B }],
+      zones: [{ shapes: [blob(-.8, 2.6, .6, .2, 5)], fx: 'sticky', look: '#6fd36b' }],
       wells: [{ x: 1.6, z: 10.8, r: 5, force: 8 }, { x: -3.6, z: 8, r: 3, force: 6 }],
       posts: [{ x: -3.6, z: 8, r: .95, id: 'heavy', say: 'You find me attractive!', make: k => k.g(k.at(planet('#5fc9ff', '#ffd84d')(k), 0, .85, 0, 0, .95)) }],
       rides: [{ id: 'hole', path: [[1.6, .1, 10.8], [1.6, -1.5, 10.8], [1.6, -3, 6], [0, -2, 0], [0, 1.6, 1], [0, .9, 1.4]], y: .2, r: .72, speed: 13, hide: [.05, .88], out: [0, 2.2], say: 'BUUURP. Delicious.', snd: 'gulp' },

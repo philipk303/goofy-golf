@@ -26,7 +26,7 @@ export default {
   },
   holes: [
     {
-      name: 'Rubber Ducky Regatta', par: 3, joke: 'They have their ducks in a row. Do you?', tee: [0, 0], cup: [0, 21.6], seed: 2,
+      name: 'Rubber Ducky Regatta', par: 3, joke: 'They have their ducks in a row. Do you?', tip: 'Catch the bath bubble to float over the ducks, then tap to pop it.', pickups: [{ at: t => [sin(t * 1.1) * 1, 2.6], r: .5, fx: 'bubble', id: 'bath', say: 'Up, up and a-bath!', make: k => k.g(k.at(k.ball(.5, { c: '#d6f7ff', op: .5, rough: .1 }), 0, .55)) }], tee: [0, 0], cup: [0, 21.6], seed: 2,
       layers: [{ shapes: path([[0, -1.2], [0, 4], [3.2, 8], [3, 12], [-.3, 15.4], [0, 19]], 3), tex: WOOD }, { shapes: [circle(0, 21, 3)], tex: GRASS, railc: '#ffd98a', side: '#ffe2a0' }],
       movers: [[3.3, 9.6, 1.05, 1.5, 'top'], [1.3, 13.6, 1, 1.9, 'cap'], [0, 18, 1, 1.4, null], [1.6, 5.6, .9, 1.7, null]].map(([x, z, a, w, hat], i) => ({ r: .55, bounce: .95, seg: t => [x + sin(t * w + i) * a, z], id: 'duck' + i, say: ['Quack off!', 'Do you mind? I am bathing.', 'Quack to the start with you!', 'Bill me later!'][i], make: duck(undefined, hat), faceMove: true })),
       decor(k) {

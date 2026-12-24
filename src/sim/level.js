@@ -86,11 +86,11 @@ export function compile(def) {
       }
     }
   }
-  for (const b of def.bars || []) {
-    const y = b.y ?? 0; walls.push({ x1: b.a[0], z1: b.a[1], x2: b.b[0], z2: b.b[1], r: b.r ?? 0.16, y0: y - .5, y1: y + (b.h ?? 0.8), bounce: b.bounce ?? 0.74, say: b.say, L: null });
+  for (const [i, b] of (def.bars || []).entries()) {
+    const y = b.y ?? 0; walls.push({ bar: i, burn: b.burn, tiny: b.tiny, on: b.on, x1: b.a[0], z1: b.a[1], x2: b.b[0], z2: b.b[1], r: b.r ?? 0.16, y0: y - .5, y1: y + (b.h ?? 0.8), bounce: b.bounce ?? 0.74, say: b.say, L: null });
   }
   const posts = (def.posts || []).map((p, i) => ({ r: 0.4, bounce: 0.8, h: 1.2, ...p, i, y: p.y ?? 0 }));
-  for (const p of posts) walls.push({ x1: p.x, z1: p.z, x2: p.x, z2: p.z, r: p.r, y0: p.y - .5, y1: p.y + p.h, bounce: p.bounce, post: p.i, knock: p.knock, L: null });
+  for (const p of posts) walls.push({ x1: p.x, z1: p.z, x2: p.x, z2: p.z, r: p.r, y0: p.y - .5, y1: p.y + p.h, bounce: p.bounce, post: p.i, knock: p.knock, burn: p.burn, fling: p.fling, L: null });
 
   const grid = new Map(), C = 2, dynWalls = [];
   for (const w of walls) {
@@ -105,9 +105,10 @@ export function compile(def) {
     def, layers, walls, dynWalls, grid, posts,
     zones: (def.zones || []).map(z => ({ ...z, bb: bbox(z.shapes) })),
     movers: def.movers || [], wells: def.wells || [], triggers: (def.triggers || []).map((t, i) => ({ ...t, i })),
+    pickups: (def.pickups || []).map((p, i) => ({ r: .55, y: .5, ...p, i })), knobDefs: def.knobs || [], knobs: Object.fromEntries((def.knobs || []).map(k => [k.id, k.init ?? 0])),
     g: def.gravity ?? 14, limit: 10
   };
-  lv.rides = (def.rides || []).map((r, i) => ({ r: 0.5, speed: 7, ...r, i, curve: curve3(r.path) }));
+  lv.rides = (def.rides || []).map((r, i) => ({ r: 0.5, speed: 7, ...r, i, curve: curve3(typeof r.path === 'function' ? r.path(0, lv.knobs) : r.path) }));
   const yOf = (x, z, hint = 1e9) => { let h = -1e9; for (const L of layers) if (inLayer(L, x, z)) { const y = layerHeight(L, x, z); if (y > h && y <= hint) h = y; } return h; };
   lv.yOf = yOf;
   lv.cup = { x: def.cup[0], z: def.cup[1], y: yOf(def.cup[0], def.cup[1], def.cupY ?? 1e9) };

@@ -1,6 +1,6 @@
 # Goofy Golf
 
-A silly 3D mini golf game for phones, tablets and computers: 4 themed courses, 24 holes, turn-based multiplayer and a persistent leaderboard.
+A silly 3D mini golf game for phones, tablets and computers: 6 themed courses, 36 holes, turn-based multiplayer and a persistent leaderboard.
 
 | Course | What you putt through |
 | --- | --- |
@@ -36,6 +36,7 @@ The table is created on first start. Check `/healthz`: it should say `"store":"p
 ## How it works
 
 - `src/courses/` hole layouts and scenery. A hole is plain data (floor shapes, movers, rides, zones) plus a `decor` function.
+  - Strategy building blocks: `fx` on zones and `pickups` (sticky, slick, fire, tiny, frost, bubble), `needs` floors (ice), `burn` and `tiny` barriers, `fling` movers, and `knobs` the player sets before a putt (ramp angle, fan, balloon choice). `tip` is the in-game hint.
 - `src/sim/` ball physics, with no rendering code, so it also runs in Node.
 - `src/render/`, `src/game.js` Three.js scene, camera, input and shot replay.
 - `src/match.js` turn and scoring rules, shared by the server and offline play.

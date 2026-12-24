@@ -97,11 +97,11 @@ export default {
       }
     },
     {
-      name: 'Sushi Go-Round', par: 3, joke: 'This is how we roll.', tee: [0, 0], cup: [-1, 17.6], seed: 31,
+      name: 'Sushi Go-Round', par: 3, joke: 'This is how we roll.', tip: 'Soy sauce makes your ball super slippery. Wasabi makes it zoom!', tee: [0, 0], cup: [-1, 17.6], seed: 31,
       layers: [
         { shapes: [box(-1.5, -1.2, 1.5, 3), box(-4.5, 2.8, 4.5, 14.4), circle(0, 16.4, 3.1)], tex: ['rice', '#f3efe2', '#e4dcc6'], railc: '#c0392b', side: '#7d2219' },
       ],
-      zones: [{ shapes: [box(-4.5, 4, 4.5, 6)], belt: [2.4, 0], look: 'belt' }, { shapes: [box(-4.5, 7.4, 4.5, 9.4)], belt: [-2.8, 0], look: 'belt' }, { shapes: [box(-4.5, 10.8, 4.5, 12.8)], belt: [3.2, 0], look: 'belt' }, { shapes: [blob(1.6, 16.6, .95, .2, 4)], boost: [-1, -9], look: '#8fd14f', id: 'wasabi' }],
+      zones: [{ shapes: [box(-4.5, 4, 4.5, 6)], belt: [2.4, 0], look: 'belt' }, { shapes: [box(-4.5, 7.4, 4.5, 9.4)], belt: [-2.8, 0], look: 'belt' }, { shapes: [box(-4.5, 10.8, 4.5, 12.8)], belt: [3.2, 0], look: 'belt' }, { shapes: [blob(1.6, 16.6, .95, .2, 4)], boost: [-1, -9], look: '#8fd14f', id: 'wasabi' }, { shapes: [blob(-1.5, 14.6, .8, .2, 4)], fx: 'slick', look: '#6b3a22' }],
       movers: [[5, 2.4, 0], [5, 2.4, 4.5], [8.4, -2.8, 1], [8.4, -2.8, 5.5], [11.8, 3.2, 2], [11.8, 3.2, 6.5]].map(([z, v, o], i) => ({ r: .54, seg: t => [(((t * v + o) % 9) + 9) % 9 - 4.5, z], shrink: 4.5, id: 'sushi' + i, say: ['Rice to meet you!', 'Soy sorry!', 'Watch the wasabi!'][i % 3], make: sushi(['#ff7b54', '#ffd23f', '#8fd14f'][i % 3], i % 2 ? '#ff7b54' : null) })),
       triggers: [{ shapes: [blob(1.6, 16.6, .95, .2, 4)], id: 'wasabi', say: 'SPICY! SPICY! SPICY!', multi: true }],
       decor(k) {

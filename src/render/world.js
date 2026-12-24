@@ -1,6 +1,7 @@
 // Builds the 3D scene for one hole and animates it.
 import * as THREE from 'three';
 import { Kit, mat, floorTex } from './kit.js';
+import { FX_LOOK } from './ball.js';
 import { CUP_R, RAIL_H, RAIL_W, layerHeight } from '../sim/level.js';
 
 const UP = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
@@ -14,6 +15,7 @@ export class World {
     this.course = course; this.lv = lv; this.scene = new THREE.Scene(); this.state = { ride: null, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0) };
     const k = this.k = new Kit(); k.lv = lv; this.scene.add(k.root); this.pulses = [];
     k.ride = id => this.state.ride?.id === id ? Math.max(this.state.ride.u, .0005) : 0;
+    k.knob = id => lv.knobs[id]; k.fx = () => this.state.fx; k.over = () => !!this.state.over;
     k.ballPos = () => this.state.pos; k.rideDir = () => this.state.dir;
     k.pulse = (o, s = 1.25) => this.pulses.push({ o, s, t: 0, b: o.scale.clone() });
     k.floor = (tex, lv2, y, rep) => { const t = floorTex(...tex).clone(); t.needsUpdate = true; t.repeat.set(200 / 4 / rep * 1.2, 200 / 4 / rep * 1.2); k.own.push(t); const m = new THREE.Mesh(k.own3(new THREE.CircleGeometry(100, 40)), new THREE.MeshStandardMaterial({ map: t, roughness: .85 })); k.own.push(m.material); m.rotation.x = -Math.PI / 2; m.position.set(0, y, 12); m.receiveShadow = true; m.userData.keep = true; k.root.add(m); return m; };
@@ -28,10 +30,11 @@ export class World {
 
     k.layers = lv.layers.map(L => this.layer(L)); this.cup();
     for (const z of lv.zones) if (z.look) this.zone(z);
-    for (const b of lv.def.bars || []) this.bar(b);
+    this.bars = (lv.def.bars || []).map(b => this.bar(b));
     for (const r of lv.rides) this.ride(r);
     this.posts = lv.posts.map(p => { if (!p.make) return null; const g = k.g(p.make(k)); g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI; g.userData.live = true; k.root.add(g); if (p.id && !k.anchors[p.id]) k.who(p.id, g, 2); return { g, p, v: null }; });
     this.movers = lv.movers.map(m => { if (!m.make) return null; const g = k.g(m.make(k)); g.userData.live = true; k.root.add(g); if (m.id && !k.anchors[m.id]) k.who(m.id, g, 2); return { m, g }; });
+    this.picks = lv.pickups.map(p => { const g = k.g(p.make ? p.make(k) : p.fx === 'bubble' ? null : this.potion(p.fx)); g.userData.live = true; k.root.add(g); if (!k.anchors[p.id]) k.who(p.id, g, 1.5); return g; });
     lv.def.decor?.(k); course.env(k, lv); k.bake();
     this.bubble = null; this.last = 0;
     let R = 0; for (const L of lv.layers) for (const e of L.edges) for (const p of e.pts) R = Math.max(R, Math.hypot(p[0], p[1])); this.reach = R;
@@ -78,7 +81,11 @@ export class World {
     if (L.tilt) { const p = hold; p.position.set(L.tilt.x, 0, L.tilt.z); g.position.set(-L.tilt.x, 0, -L.tilt.z); p.add(g); k.root.add(p); k.live(p, t => { const s = L.tilt.fn(t); p.rotation.z = Math.atan(s[0]); p.rotation.x = -Math.atan(s[1]); }); }
     else if (L.move) { const p = hold; p.add(g); k.root.add(p); k.live(p, t => { const o = L.move(t); p.position.set(...o); }); }
     else k.root.add(g);
+    if (L.on) g.visible = false; else if (L.needs) k.live(g, () => { g.visible = this.state.fx === L.needs; });
     return { def: L, group: g };
+  }
+  potion(fx) {
+    const k = this.k, c = FX_LOOK[fx]?.c || '#ffffff', g = k.g(k.at(k.ball(.32, { c, glow: .55 }), 0, .4), k.at(k.cyl(.1, .13, .26, '#e8fbff'), 0, .75), k.at(k.cyl(.13, .11, .12, '#a8713c'), 0, .92)); k.face(g, { y: .44, z: .29, s: .1, gap: .22, my: -.15, cheeks: false }); return g;
   }
   cup() {
     const k = this.k, c = this.lv.cup, g = new THREE.Group(); g.position.set(c.x, c.y, c.z); g.userData.live = true;
@@ -96,11 +103,12 @@ export class World {
     let m;
     if (z.look === 'belt' || z.look === 'boost') { const v = z.belt || z.boost, t = z.look === 'belt' ? arrow('#4b4f63', '#8a90ab', v) : arrow('#ff3fa4', '#ffe45e', v); m = new THREE.MeshStandardMaterial({ map: t, roughness: .6 }); const sp = z.look === 'belt' ? Math.hypot(...v) / 1.4 : 2.5; k.anims.push({ o: null, fn: T => { t.offset.y = -(T * sp) % 1; } }); }
     else if (z.look === 'disco') { const cols = ['#ff7ad9', '#5ee7ff', '#ffd84d', '#7ee081'], t = arrowTex('#5a4a8a', '#ffffff'); k.own.push(t); m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, roughness: .4 }); const uv = g.attributes.uv, p = g.attributes.position; k.anims.push({ o: null, fn: T => { const b = T / 1.2, q = Math.floor(b), on = b - q < .5, v = z.dirs[(q + z.phase) % 4], a = Math.atan2(v[0], v[1]); if (z._q !== q) { z._q = q; for (let i = 0; i < p.count; i++) { const x = (p.getX(i) - cx) / 1.88, w = (p.getZ(i) - cz) / 1.88; uv.setXY(i, .5 - (x * Math.cos(a) - w * Math.sin(a)), .5 + (x * Math.sin(a) + w * Math.cos(a))); } uv.needsUpdate = true; } m.color.set(cols[(q + z.phase) % 4]); m.emissive.set(cols[(q + z.phase) % 4]); m.emissiveIntensity = on ? .9 : .1; } }); }
-    else m = new THREE.MeshStandardMaterial({ color: z.look, roughness: .4 });
+    else { m = new THREE.MeshStandardMaterial({ color: z.look, roughness: z.fx ? .12 : .4 }); if (z.fx && z.fx !== 'none') for (let i = 0; i < 4; i++) { const b = k.ball(.1, z.look), a = i * 1.7 + 1, R = .5; k.add(b); k.live(b, t => { const u = (t * .45 + i / 4) % 1; b.position.set(cx + Math.cos(a) * R, y - .06 + u * .1, cz + Math.sin(a) * R); b.scale.setScalar(.15 * Math.sin(u * Math.PI) + .001); }); } }
     k.own.push(m); const o = new THREE.Mesh(g, m); o.position.y = y; o.receiveShadow = true; o.userData.live = true; k.root.add(o);
   }
   bar(b) {
-    const k = this.k, dx = b.b[0] - b.a[0], dz = b.b[1] - b.a[1], l = Math.hypot(dx, dz), r = b.r ?? .16, h = Math.min(b.h ?? .5, .55), m = k.box(r * 2, h, l + r * 1.6, b.look || (this.course.railGlow ? { c: this.course.rail, glow: .5 } : this.course.rail), Math.min(.08, r * .6));
+    if (b.make) { const k = this.k, g = k.g(b.make(k)); g.userData.live = true; k.root.add(g); const a = k.g(); a.position.set((b.a[0] + b.b[0]) / 2, 0, (b.a[1] + b.b[1]) / 2); k.add(a); if (b.id) k.who(b.id, a, 1.9); return { g, burn: -1 }; }
+    const k = this.k, dx = b.b[0] - b.a[0], dz = b.b[1] - b.a[1], l = Math.hypot(dx, dz), r = b.r ?? .16, h = b.tall ?? Math.min(b.h ?? .5, .55), m = k.box(r * 2, h, l + r * 1.6, b.look || (this.course.railGlow ? { c: this.course.rail, glow: .5 } : this.course.rail), Math.min(.08, r * .6));
     k.add(m, (b.a[0] + b.b[0]) / 2, (b.y ?? 0) + h / 2 - .03, (b.a[1] + b.b[1]) / 2, Math.atan2(dx, dz));
   }
   ride(r) {
@@ -131,20 +139,28 @@ export class World {
     let id = e.id, say = e.say; const lv = this.lv;
     if (e.post !== undefined && e.type !== 'knock') { const p = lv.posts[e.post]; id = p.id; say = p.say; if (this.posts[e.post]) this.k.pulse(this.posts[e.post].g, 1.2); }
     if (e.type === 'knock') { const p = this.posts[e.post]; if (p) p.v = { x: e.vx * 4 + Math.random() - .5, y: 5, z: e.vz * 4 + 1, t: 0 }; if (e.left === 0) { id = 'strike'; say = 'STRIKE! You ghosted them all!'; } }
+    if (e.type === 'arrow') this.arrow(); if (e.type === 'burn' && this.bars[e.bar]) this.bars[e.bar].burn = 0; if (e.type === 'grab' && this.picks[e.pick]) this.k.pulse(this.picks[e.pick], 1.6);
     for (const fn of this.k.handlers[id] || []) fn(e);
     const talk = say && (e.type !== 'wall' || e.speed > .8); if (talk) return this.say(id, say); return false;
   }
-  resetPins() { for (const p of this.posts) if (p?.v) { p.v = null; p.g.visible = true; p.g.rotation.set(0, Math.PI, 0); p.g.position.set(p.p.x, p.p.y, p.p.z); } }
+  /** Sir Quacks-a-Lot (or whoever is on archery duty) fires at the ball. */
+  arrow() {
+    const k = this.k, a = k.anchors.archer, g = k.g(k.rot(k.cyl(.035, .035, 1, '#a8713c', 6), Math.PI / 2, 0, 0), k.at(k.rot(k.cone(.1, .24, '#ff4d5e', 8), Math.PI / 2, 0, 0), 0, 0, .6), k.at(k.box(.22, .03, .2, '#ffffff', .01), 0, 0, -.45)); const from = new THREE.Vector3(); if (a) { a.o.getWorldPosition(from); from.y += 1.2; } else from.copy(this.state.pos).add(tmp.set(-4, 2, -4)); g.position.copy(from); this.scene.add(g); this.shot = { g, from, t: 0 }; if (a) k.pulse(a.o, 1.2);
+  }
+  resetPins() { for (const b of this.bars) if (b) { b.burn = -1; b.g.visible = true; b.g.scale.setScalar(1); } for (const p of this.posts) if (p?.v) { p.v = null; p.g.visible = true; p.g.rotation.set(0, Math.PI, 0); p.g.position.set(p.p.x, p.p.y, p.p.z); } }
   update(t, dt, view, cam) {
-    const s = this.state; if (view) { tmp.set(view.x, view.y, view.z); if (view.ride) { tmp2.copy(tmp).sub(s.pos); if (tmp2.lengthSq() > 1e-5) s.dir.lerp(tmp2.normalize(), .3).normalize(); } else s.dir.copy(UP); s.pos.copy(tmp); s.ride = view.ride; }
+    const s = this.state; if (view) { tmp.set(view.x, view.y, view.z); if (view.ride) { tmp2.copy(tmp).sub(s.pos); if (tmp2.lengthSq() > 1e-5) s.dir.lerp(tmp2.normalize(), .3).normalize(); } else s.dir.copy(UP); s.pos.copy(tmp); s.ride = view.ride; s.fx = view.fx; }
     for (const a of this.k.anims) a.fn(t, a.o, dt);
     for (const q of this.movers) if (q) {
-      const m = q.m, p = m.seg(t), x2 = p[2] ?? p[0], z2 = p[3] ?? p[1], cx = (p[0] + x2) / 2, cz = (p[1] + z2) / 2; let y = m.y ?? Math.max(0, this.lv.yOf(cx, cz, (m.y1 ?? 1.2)));
+      const m = q.m, p = m.seg(t, this.lv.knobs), x2 = p[2] ?? p[0], z2 = p[3] ?? p[1], cx = (p[0] + x2) / 2, cz = (p[1] + z2) / 2; let y = m.y ?? Math.max(0, this.lv.yOf(cx, cz, (m.y1 ?? 1.2)));
       if (y < -50) y = 0; if (m.hop) y += Math.abs(Math.sin(t * m.hop)) * .35;
       const px = q.g.position.x, pz = q.g.position.z; q.g.position.set(cx, y, cz);
-      if (p.length > 2) q.g.rotation.y = -Math.atan2(z2 - p[1], x2 - p[0]); else if (m.faceMove) { const d = cx - px; if (Math.abs(d) > 1e-4) q.g.rotation.y += ((d > 0 ? 1.9 : 4.4) - q.g.rotation.y) * .12; } else if (m.roll) { q.g.rotation.x += (cz - pz) * 2; q.g.rotation.z -= (cx - px) * 2; } else q.g.rotation.y = Math.PI;
+      if (p.length > 2) q.g.rotation.y = -Math.atan2(z2 - p[1], x2 - p[0]); else if (m.spinDir) { const d = cx - px, e = cz - pz; if (Math.hypot(d, e) > 1e-4) q.g.rotation.y = Math.atan2(d, e); } else if (m.faceMove) { const d = cx - px; if (Math.abs(d) > 1e-4) q.g.rotation.y += ((d > 0 ? 1.9 : 4.4) - q.g.rotation.y) * .12; } else if (m.roll) { q.g.rotation.x += (cz - pz) * 2; q.g.rotation.z -= (cx - px) * 2; } else q.g.rotation.y = Math.PI;
       if (m.shrink) q.g.scale.setScalar(Math.max(.01, Math.min(1, (m.shrink - Math.abs(cx)) * 1.6))); if (m.on && m.id === 'laser') q.g.visible = m.on(t);
     }
+    this.lv.pickups.forEach((p, i) => { const q = p.at ? p.at(t) : [p.x, p.z], g = this.picks[i], y = this.lv.yOf(q[0], q[1], 3); g.visible = !p.on || p.on(t, this.lv.knobs); g.position.set(q[0], (p.y > 1 ? p.y : y > -50 ? y : 0) + Math.sin(t * 2.2 + i) * .08, q[1]); g.rotation.y = Math.PI + Math.sin(t * 1.3 + i) * .4; });
+    for (const b of this.bars) if (b && b.burn >= 0) { b.burn += dt * 2.2; const u = Math.min(1, b.burn); b.g.scale.set(1, 1 - u + .001, 1); b.g.visible = u < 1; }
+    const sh = this.shot; if (sh) { sh.t += dt / .32; sh.g.position.copy(sh.from).lerp(s.pos, Math.min(1, sh.t)); sh.g.lookAt(s.pos); if (sh.t >= 1) { sh.g.removeFromParent(); this.shot = null; } }
     for (const p of this.posts) if (p?.v) { const v = p.v; v.t += dt; v.y -= 14 * dt; p.g.position.x += v.x * dt; p.g.position.y += v.y * dt; p.g.position.z += v.z * dt; p.g.rotation.x += dt * 9; if (v.t > 1.5) p.g.visible = false; }
     this.pulses = this.pulses.filter(p => { p.t += dt * 2.6; const q = Math.min(1, p.t), w = 1 + (p.s - 1) * Math.sin(q * Math.PI * 3) * (1 - q); p.o.scale.set(p.b.x * w, p.b.y * (2 - w), p.b.z * w); if (q >= 1) p.o.scale.copy(p.b); return q < 1; });
     // googly eyes follow the ball

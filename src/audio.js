@@ -26,6 +26,7 @@ const S = {
   fuse: () => { noise(1, 5000, 6500, { vol: .12, q: 2 }); [0, .35, .7].forEach(a => tone(880, 880, .1, { type: 'square', at: a, vol: .08 })); }, beam: () => { for (let i = 0; i < 9; i++) tone(500 + (i % 2) * 260 + i * 40, 600 + i * 50, .13, { type: 'sine', at: i * .11, vol: .16 }); },
   wash: () => { for (let i = 0; i < 9; i++) noise(.16, 400, 900, { at: i * .16, vol: .22 }); }, toot: () => [0, .28].forEach((a, i) => [66, 70, 73].forEach(n => tone(N(n), N(n), i ? .5 : .2, { type: 'triangle', at: a, vol: .16, attack: .03 }))),
   tick: () => { for (let i = 0; i < 5; i++) tone(1200, 900, .03, { type: 'square', at: i * .13, vol: .08 }); }, click: () => tone(600, 900, .06, { type: 'triangle', vol: .18 }), turn: () => { tone(N(72), N(72), .12, { type: 'triangle', vol: .22 }); tone(N(79), N(79), .2, { type: 'triangle', at: .1, vol: .22 }); },
+  fx: () => { tone(420, 1300, .22, { vol: .2 }); tone(630, 1900, .25, { at: .07, vol: .14 }); }, arrow: () => { noise(.28, 900, 3800, { vol: .3, q: 2 }); tone(190, 90, .1, { type: 'triangle', vol: .3 }); }, burn: () => { noise(.8, 700, 2400, { vol: .5, q: .6 }); tone(140, 60, .5, { vol: .3 }); }, fling: () => { tone(260, 900, .25, { type: 'triangle', vol: .3 }); [67, 72, 76].forEach((n, i) => tone(N(n), N(n), .14, { type: 'triangle', at: .1 + i * .07, vol: .16 })); }, sizzle: () => noise(.6, 4500, 1500, { vol: .3 }),
   squeak: () => tone(900, 1500, .12, { vol: .16 })
 };
 export function sfx(name, v = 5) { if (ac && pref.sound && ac.state === 'running') S[name]?.(v); }

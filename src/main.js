@@ -3,7 +3,7 @@ import './style.css';
 import { COURSES, courseById, parOf } from './courses/index.js';
 import { Match, total, LIMIT } from './match.js';
 import { Game } from './game.js'; import { Net } from './net.js';
-import { SKINS, avatar, skinById } from './render/ball.js';
+import { SKINS, FX_LOOK, avatar, skinById } from './render/ball.js';
 import { sfx, music, unlock, setAudio } from './audio.js';
 
 const OFFLINE = !!window.GOOFY_OFFLINE, IMG = window.GOOFY_IMG || (id => `/img/${id}.jpg`);
@@ -20,16 +20,26 @@ const EMOTES = ['Nice one!', 'Oh noodles!', 'Boing!', 'So close!', 'Hurry up, tu
 
 const game = window.__game = new Game($('#view'), $('#pad'), {
   power(p) { $('#meter').classList.toggle('on', p > .02); $('#meter i').style.clipPath = `inset(${100 - p * 100}% 0 0 0)`; if (p > .1) tip(game.style === 'swing' ? 'Now flick up through the ball!' : 'Let go to putt · slide back up to cancel'); },
-  shot() { tip(''); shots++; }, settled: r => { const p = cur(); if (!p) return; const n = p.strokes + (r.oob ? 2 : 1); if (r.holed) cheer(n); else if (r.oob) { pop(pickOne(['Sploosh!', 'Bye-bye, ball!', 'Whoopsie!']), 'One extra stroke. Try from the same spot.'); } else if (n >= LIMIT) pop('Ball union break!', `${LIMIT} strokes is the limit. On we go!`); },
+  act(l) { const b = $('#act'); b.hidden = !l; if (l) b.textContent = l; }, fx(f, fresh) { const F = FX_LOOK[f], e = $('#fx'); e.innerHTML = F ? `<b style="--c:${F.c}">${F.name}</b> ${F.info}` : ''; e.classList.toggle('new', !!fresh); },
+  shot() { tip(''); shots++; knobs(); }, settled: r => { const p = cur(); if (!p) return; const n = p.strokes + (r.oob ? 2 : 1); if (r.holed) cheer(n); else if (r.oob) { pop(pickOne(['Sploosh!', 'Bye-bye, ball!', 'Whoopsie!']), 'One extra stroke. Try from the same spot.'); } else if (n >= LIMIT) pop('Ball union break!', `${LIMIT} strokes is the limit. On we go!`); },
   end(res) { if (S?.kind === 'local') { S.match.shot(S.match.turn, res); apply(S.match.state()); } else if (net) { lastEnd = { t: 'end', n: shown.turnNo, ...res }; net.send(lastEnd); } },
   aim: m => { if (S?.kind === 'net' && multi()) net.send({ t: 'aim', ...m }); }, frames: f => { if (S?.kind === 'net') { for (let i = 0; i < f.length; i += 30) net.send({ t: 'fr', f: f.slice(i, i + 30) }); } }
 });
 let shots = 0, lastEnd = null; game.style = prefs.style; const multi = () => S?.players.length > 1; const cur = () => S?.state?.players.find(p => p.id === S.state.turn);
 addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true }); addEventListener('pointerup', unlock, { capture: true });
 
+// ---------- contraption controls ----------
+function knobs(show) {
+  const box = $('#knobs'), lv = game.lv, D = show && lv ? lv.knobDefs : []; document.body.classList.toggle('knobbed', !!D.length); if (!D.length) { box.innerHTML = ''; return; }
+  const val = d => { const v = lv.knobs[d.id]; return d.min < 0 ? (v ? `${v < 0 ? 'Left' : 'Right'} ${Math.abs(v)}${d.unit}` : 'Middle') : v + d.unit; };
+  box.innerHTML = D.map((d, i) => d.opts ? `<div class="pick" role="group" aria-label="Pop a balloon">${d.opts.map((o, j) => `<button data-i="${i}" data-v="${d.vals[j]}" class="${lv.knobs[d.id] === d.vals[j] ? 'on' : ''}">${o}</button>`).join('')}</div>` : `<div class="step"><button data-i="${i}" data-s="-1" aria-label="${d.label} less">${d.min < 0 ? '◀' : '−'}</button><span>${d.label}<b>${val(d)}</b></span><button data-i="${i}" data-s="1" aria-label="${d.label} more">${d.min < 0 ? '▶' : '+'}</button></div>`).join('');
+  box.querySelectorAll('button').forEach(b => { const d = D[+b.dataset.i]; const go = () => { const v = b.dataset.v ? +b.dataset.v : Math.max(d.min, Math.min(d.max, lv.knobs[d.id] + d.step * +b.dataset.s)); const r = game.setKnob(d.id, v); if (r === null) toast('Your ball is standing on that!'); if (d.opts && r) { sfx('arrow'); game.world.event({ type: 'pick', id: 'archer', say: { 1: 'Bridge, coming down!', 2: 'Mega ramp! Hit it HARD!', 3: 'Bubble time!' }[v] }); box.querySelectorAll('button').forEach(q => q.classList.toggle('on', q === b)); } else if (!d.opts) b.parentNode.querySelector('b').textContent = val(d); };
+    let T; const stop = () => { clearTimeout(T); clearInterval(T); }; b.addEventListener('pointerdown', e => { e.preventDefault(); go(); if (!d.opts) T = setTimeout(() => { T = setInterval(go, 90); }, 350); }); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(n, stop); b.addEventListener('click', e => { if (e.detail === 0) go(); }); });
+}
+
 // ---------- little helpers ----------
 let toastT, popT;
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800); }
+function toast(m, ms = 2800) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function pop(h, p = '', ms = 1900) { $('#pop').innerHTML = `<h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ''}`; clearTimeout(popT); popT = setTimeout(() => { $('#pop').innerHTML = ''; }, ms); }
 function tip(m) { const t = $('#tip'); if (t.textContent !== m) t.textContent = m; }
 function screen(html, shade = true) { ui.innerHTML = html; ui.classList.toggle('shade', shade && !!html); ui.scrollTop = 0; }
@@ -41,8 +51,8 @@ function cheer(n) {
 }
 
 // ---------- screens ----------
-let attractN = Math.random() * 4 | 0;
-function attract() { const c = COURSES[attractN++ % 4]; game.attract(c, { snack: 1, sea: 2, space: 0, monster: 4 }[c.id]); }
+let attractN = Math.random() * COURSES.length | 0;
+function attract() { const c = COURSES[attractN++ % COURSES.length]; game.attract(c, { park: 1, wizard: 3, snack: 1, sea: 2, space: 0, monster: 4 }[c.id]); }
 function home() {
   S = null; hud.hidden = true; game.idle(); music(null); if (game.mode !== 'attract') attract(); document.title = 'Goofy Golf';
   screen(`<div class="home"><h1 class="logo">Goofy<br><span>Golf</span></h1><div class="menu">
@@ -55,7 +65,7 @@ const head = (t, x = 'Close') => `<div class="head"><h2>${t}</h2><button class="
 function editor(p, i = '') { return `<label for="nm${i}">Nickname (not your real name)</label><div class="line"><input type="text" id="nm${i}" maxlength="14" autocomplete="off" value="${esc(p.name)}"><button class="btn plain small" id="dice${i}">Surprise me</button></div><div class="skins">${SKINS.map(s => `<button data-s="${s.id}" class="${s.id === p.skin ? 'on' : ''}" aria-label="${s.name}"><img src="${avatar(s.id)}" alt=""></button>`).join('')}</div>`; }
 function wireEditor(p, i = '') { const n = ui.querySelector('#nm' + i); n.addEventListener('input', () => { p.name = n.value.trim() || p.name; }); click('#dice' + i, () => { n.value = p.name = sillyName(); }); click('.skins button', b => { p.skin = b.dataset.s; ui.querySelectorAll('.skins button').forEach(q => q.classList.toggle('on', q === b)); sfx('squeak'); }); }
 function profile(back) { screen(`<div class="panel">${head('Who are you today?')}${editor(me)}<div class="actions"><button class="btn pink" id="ok">Looking good</button></div></div>`); wireEditor(me); const done = () => { store.set('me', me); back(); }; click('#ok', done); click('#x', done); }
-const cards = on => `<div class="cards">${COURSES.map(c => `<button class="card ${on === c.id ? 'on' : ''}" data-c="${c.id}" style="--c:${c.id === 'snack' ? '#d9482b' : c.id === 'sea' ? '#087f92' : c.color2 === '#ff7ad9' ? '#5b3be0' : '#4636b8'};--c2:${c.color2}"><img src="${IMG(c.id)}" alt="" loading="lazy"><div><h3>${c.name}</h3><p>${c.tag}</p><small>6 holes · par ${parOf(c)}${store.get('best.' + c.id) ? ` · your best ${store.get('best.' + c.id)}` : ''}</small></div></button>`).join('')}</div>`;
+const cards = on => `<div class="cards">${COURSES.map(c => `<button class="card ${on === c.id ? 'on' : ''}" data-c="${c.id}" style="--c:${{ park: '#c81f5d', wizard: '#0f6f5d', snack: '#c8401f', sea: '#087f92', space: '#5b3be0' }[c.id] || '#4636b8'};--c2:${c.color2}"><img src="${IMG(c.id)}" alt="" loading="lazy"><div><h3>${c.name}</h3><p>${c.tag}</p><small>6 holes · par ${parOf(c)}${store.get('best.' + c.id) ? ` · your best ${store.get('best.' + c.id)}` : ''}</small></div></button>`).join('')}</div>`;
 function courses(fn, title = 'Pick a course') { screen(`<div class="panel wide">${head(title)}${cards()}</div>`); click('.card', b => fn(courseById(b.dataset.c))); click('#x', home); }
 function passPlay() {
   const list = store.get('gang', null) || [{ name: me.name, skin: me.skin }, { name: sillyName(), skin: SKINS.find(s => s.id !== me.skin).id }]; list[0] = { ...me };
@@ -68,7 +78,7 @@ function settings(back, inGame) {
   screen(`<div class="panel">${head(inGame ? 'Paused' : 'Settings & help')}
     <div class="set"><div>Putting style<span>${prefs.style === 'swing' ? 'Roll the ball back, then flick up through it. Crooked flicks go crooked!' : 'Pull the big ball back, then let go.'}</span></div>${seg('style', [['pull', 'Pull'], ['swing', 'Arcade swing']])}</div>
     <div class="set"><div>Sounds</div>${seg('sound', [[true, 'On'], [false, 'Off']])}</div><div class="set"><div>Music</div>${seg('music', [[true, 'On'], [false, 'Off']])}</div>
-    <p class="note"><b>Aim:</b> drag anywhere on the course, or use the left and right arrow keys. Drag up or down to tilt the view. Pinch or scroll to zoom.</p><p class="note"><b>Putt:</b> use the big ball at the bottom, pull straight from your golf ball, or hold the space bar and release.</p><p class="note"><b>Rules:</b> lowest score wins. Falling off costs one extra stroke. ${LIMIT} strokes is the most you can get on a hole.</p>
+    <p class="note"><b>Aim:</b> drag anywhere on the course, or use the left and right arrow keys. Drag up or down to tilt the view. Pinch or scroll to zoom.</p><p class="note"><b>Putt:</b> use the big ball at the bottom, pull straight from your golf ball, or hold the space bar and release.</p><p class="note"><b>Tricks:</b> some holes have ramps to turn, fans to steer or balloons to pop before you putt. If a big pink button appears while the ball is moving, tap it! Stuck? Press Hint.</p><p class="note"><b>Rules:</b> lowest score wins. Falling off costs one extra stroke. ${LIMIT} strokes is the most you can get on a hole.</p>
     <div class="actions">${inGame ? '<button class="btn pink" id="ok">Keep playing</button><button class="btn plain" id="quit">Quit game</button>' : '<button class="btn pink" id="ok">Got it</button>'}</div></div>`);
   click('.seg button', b => { const v = b.dataset.v; prefs[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; store.set('prefs', prefs); setAudio(prefs); game.style = prefs.style; settings(back, inGame); }); click('#ok,#x', back); click('#quit', quit);
 }
@@ -111,13 +121,13 @@ function begin(kind, course, players, mine) { S = { kind, course, players, mine 
 async function getRound() { if (OFFLINE || !S || S.round || S.kind !== 'local') return; const s = S; try { const r = await fetch('/api/round', { method: 'POST', body: JSON.stringify({ course: s.course.id }) }); if (r.ok) s.round = (await r.json()).id; } catch { /* retried on the next hole */ } }
 function strip() {
   const st = S.state, h = S.course.holes[st.hole], p = cur(); $('#hole b').textContent = h.name; $('#hole span').textContent = `Hole ${st.hole + 1} of 6 · par ${h.par}${p ? ` · ${p.strokes ? `${p.strokes} stroke${p.strokes > 1 ? 's' : ''} so far` : 'first putt'}` : ''}`;
-  $('#strip').innerHTML = multi() ? st.players.map(q => `<div class="${q.id === st.turn ? 'on' : ''} ${q.left || (S.kind === 'net' && room?.seats.find(s => s.id === q.id)?.on === false) ? 'off' : ''}"><img src="${avatar(q.skin)}" alt=""><span>${esc(q.name)}</span><b>${q.done ? '⛳' : ''}${q.strokes}</b></div>`).join('') : ''; $('#bEmote').hidden = S.kind !== 'net' || !multi();
+  $('#strip').innerHTML = multi() ? st.players.map(q => `<div class="${q.id === st.turn ? 'on' : ''} ${q.left || (S.kind === 'net' && room?.seats.find(s => s.id === q.id)?.on === false) ? 'off' : ''}"><img src="${avatar(q.skin)}" alt=""><span>${esc(q.name)}</span><b>${q.done ? '⛳' : ''}${q.strokes}</b></div>`).join('') : ''; $('#hint').hidden = !h.tip; $('#bEmote').hidden = S.kind !== 'net' || !multi();
 }
 function apply(st) {
   if (!S) return; S.state = st; const newHole = st.phase === 'play' && st.hole !== shown.hole; const session = S; shown = { hole: st.phase === 'play' ? st.hole : shown.hole, turnNo: st.turnNo, phase: st.phase }; game.update(st.players);
   if (st.phase === 'score') { game.idle(); strip(); return card(); } if (st.phase === 'final') { game.idle(); hud.hidden = true; return finish(); }
-  hud.hidden = false; screen('', false); const go = () => { if (S !== session || shown.phase !== 'play') return; const cu = S.state, p = cur(); if (!p) return; const mine = S.mine.includes(p.id); strip(); game.turn(p.id, mine); $('#knob').style.backgroundImage = `url(${avatar(p.skin, 192)})`; if (multi()) { pop(mine && S.kind === 'net' ? 'Your turn!' : `${p.name}'s turn`, '', 1100); if (mine) sfx('turn'); } tip(mine ? (shots < 3 ? (prefs.style === 'swing' ? 'Drag the course to aim. Roll the big ball back, then flick up!' : 'Drag the course to aim. Pull the big ball back and let go!') : '') : `${p.name} is lining it up…`); void cu; };
-  if (newHole) { getRound(); const h = S.course.holes[st.hole]; game.load(S.course, st.hole, st.players); strip(); $('#pad').classList.remove('on'); tip(''); pop(h.name, h.joke, 3200); game.intro(() => { $('#pop').innerHTML = ''; go(); }); } else go();
+  hud.hidden = false; screen('', false); const go = () => { if (S !== session || shown.phase !== 'play') return; const cu = S.state, p = cur(); if (!p) return; const mine = S.mine.includes(p.id); strip(); game.turn(p.id, mine); knobs(mine); game.h.fx(p.pos?.fx); $('#knob').style.backgroundImage = `url(${avatar(p.skin, 192)})`; if (multi()) { pop(mine && S.kind === 'net' ? 'Your turn!' : `${p.name}'s turn`, '', 1100); if (mine) sfx('turn'); } tip(mine ? (shots < 3 ? (prefs.style === 'swing' ? 'Drag the course to aim. Roll the big ball back, then flick up!' : 'Drag the course to aim. Pull the big ball back and let go!') : '') : `${p.name} is lining it up…`); void cu; };
+  if (newHole) { getRound(); const h = S.course.holes[st.hole]; game.load(S.course, st.hole, st.players); knobs(); game.h.fx(null); strip(); $('#pad').classList.remove('on'); tip(''); pop(h.name, h.joke, 3200); game.intro(() => { $('#pop').innerHTML = ''; go(); }); } else go();
 }
 function card() {
   const st = S.state, H = S.course.holes, upto = st.hole; const cell = (s, i) => s === undefined ? '' : s === 1 ? '<i class="good ace">1</i>' : s < H[i].par ? `<i class="good">${s}</i>` : s;
@@ -140,6 +150,7 @@ function finalScreen() {
 
 // ---------- HUD ----------
 const tap = (id, fn) => $(id).addEventListener('click', e => { sfx('click'); e.currentTarget.blur(); fn(e.currentTarget); });
+tap('#hint', () => toast(S?.course.holes[S.state.hole].tip || '', 6500)); $('#act').addEventListener('pointerdown', e => { e.preventDefault(); game.act(); }); $('#act').addEventListener('click', e => { if (e.detail === 0) game.act(); });
 tap('#bMenu', () => settings(() => screen('', false), true)); tap('#bOver', () => { game.over = !game.over; $('#bOver').classList.toggle('on', game.over); }); setInterval(() => $('#bOver').classList.toggle('on', !!game.over), 300);
 $('#emotes').innerHTML = EMOTES.map((e, i) => `<button data-e="${i}">${e}</button>`).join(''); tap('#bEmote', () => { $('#emotes').hidden = !$('#emotes').hidden; }); $('#emotes').addEventListener('click', e => { const i = e.target.dataset.e; if (i !== undefined) { net?.send({ t: 'emote', e: +i }); $('#emotes').hidden = true; } });
 if ('wakeLock' in navigator) { let lock; const get = async () => { try { if (S && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); } catch { /* not allowed */ } }; setInterval(get, 15000); }

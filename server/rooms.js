@@ -2,6 +2,8 @@
 import crypto from 'node:crypto';
 import { Match } from '../src/match.js'; import { META } from '../src/courses/meta.js'; import { cleanName } from './names.js';
 const AB = 'BCDFGHJKLMNPQRSTVWXZ', MAX = 6; const num = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e4;
+const FXS = ['sticky', 'slick', 'fire', 'tiny', 'frost'];
+const knobs = o => { const e = o && typeof o === 'object' ? Object.entries(o) : []; return e.length && e.length <= 4 && e.every(([k, v]) => /^[a-z]{1,12}$/.test(k) && num(v)) ? Object.fromEntries(e) : undefined; };
 const skinOk = s => /^[a-z]{2,12}$/.test(s) ? s : 'chick';
 export class Rooms {
   constructor(store, { turnMs = 90e3, goneMs = 20e3, scoreMs = 25e3 } = {}) { this.store = store; this.rooms = new Map(); this.opt = { turnMs, goneMs, scoreMs }; this.timer = setInterval(() => this.tick(), 1000); this.timer.unref?.(); }
@@ -35,9 +37,9 @@ export class Rooms {
     switch (m.t) {
       case 'course': if (room.host === seat.id && (!M || M.phase === 'final') && META[m.course]) { room.course = m.course; this.sync(room); } break;
       case 'start': if (room.host !== seat.id || (M && M.phase !== 'final')) break; room.seats = room.seats.filter(s => s.ws); room.ranks = null; room.began = Date.now(); room.match = new Match(room.course, META[room.course], room.seats); this.turnClock(room); this.sync(room); break;
-      case 'aim': if (mine && num(m.a) && num(m.p) && num(m.k)) this.cast(room, { t: 'aim', a: m.a, p: m.p, k: m.k, n: M.turnNo }, ws); break;
+      case 'aim': if (mine && num(m.a) && num(m.p) && num(m.k)) this.cast(room, { t: 'aim', a: m.a, p: m.p, k: m.k, kn: knobs(m.kn), n: M.turnNo }, ws); break;
       case 'fr': if (mine && Array.isArray(m.f) && m.f.length < 60) { room.moving = Date.now(); this.cast(room, { t: 'fr', f: m.f, n: M.turnNo }, ws); } break;
-      case 'end': { if (!mine || m.n !== M.turnNo) break; const p = m.pos, pos = p && num(p.x) && num(p.y) && num(p.z) ? { x: p.x, y: p.y, z: p.z, plat: Number.isInteger(p.plat) ? p.plat : -1 } : null; M.shot(seat.id, { holed: m.holed === true, oob: m.oob === true, pos }); this.turnClock(room); this.sync(room); break; }
+      case 'end': { if (!mine || m.n !== M.turnNo) break; const p = m.pos, pos = p && num(p.x) && num(p.y) && num(p.z) ? { x: p.x, y: p.y, z: p.z, plat: Number.isInteger(p.plat) ? p.plat : -1, ...(FXS.includes(p.fx) ? { fx: p.fx } : {}), ...(knobs(p.kn) ? { kn: knobs(p.kn) } : {}) } : null; M.shot(seat.id, { holed: m.holed === true, oob: m.oob === true, pos }); this.turnClock(room); this.sync(room); break; }
       case 'next': if (M?.phase === 'score') { M.next(); this.turnClock(room); this.sync(room); this.finish(room); } break;
       case 'emote': if (Number.isInteger(m.e) && m.e >= 0 && m.e < 12) this.cast(room, { t: 'emote', id: seat.id, e: m.e }); break;
       case 'leave': this.leave(room, seat); ws.room = ws.seat = null; break;

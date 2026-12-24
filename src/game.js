@@ -35,12 +35,17 @@ export class Game {
   intro(done) { const t = this.lv.tee, c = this.lv.cup; this.mode = 'intro'; this.it = 0; this.iDur = this.calm ? .1 : 3.4; this.iDone = done; this.a = new V3(c.x, c.y, c.z); this.b = new V3(t.x, t.y, t.z); }
   skipIntro() { if (this.mode === 'intro') this.it = Math.max(this.it, this.iDur - .25); }
   update(players) { this.players = players; }
-  place(p) { const b = this.balls.get(p.id); if (!b) return; const show = !p.done && p.pos && p.id !== this.active; b.o.visible = !!show; if (show) { const q = this.sim.toWorld(p.pos); b.set(q.x, q.y, q.z, false, .016); b.hist.length = 0; } }
+  place(p) { const b = this.balls.get(p.id); if (!b) return; const show = !p.done && p.pos && p.id !== this.active; b.o.visible = !!show; if (show) { const q = this.sim.toWorld(p.pos); b.setFx(p.pos.fx); b.set(q.x, q.y, q.z, false, .016); b.hist.length = 0; } }
   turn(id, mine) {
     const p = this.players.find(q => q.id === id); if (!p) return; this.active = id; this.mine = mine; for (const q of this.players) this.place(q);
+    for (const d of this.lv.knobDefs) this.lv.knobs[d.id] = p.pos?.kn?.[d.id] ?? d.init ?? 0;
     this.sim.load(p.pos || { ...this.lv.tee, plat: -1 }); const b = this.balls.get(id); b.o.visible = true; b.hist.length = 0; b.o.position.set(this.sim.x, this.sim.y, this.sim.z);
     const c = this.lv.cup; this.yaw = p.pos ? Math.atan2(c.x - this.sim.x, c.z - this.sim.z) : 0; this.power = 0; this.over = false; this.world.resetPins(); this.frames = null; this.settledAt = undefined; this.heldCup = false; this.yawT = undefined; this.mode = mine ? 'aim' : 'watch'; this.pad.classList.toggle('on', mine); this.h.power(0);
   }
+  /** Adjust a contraption. Refuses a change that would pull the floor out from under the ball. */
+  setKnob(id, v) { const k = this.lv.knobs, old = k[id]; if (this.mode !== 'aim' || old === v) return false; k[id] = v; if (!this.sim.ground()) { k[id] = old; return null; } this.aimT = 0; sfx('squeak'); return true; }
+  act() { if (this.mode === 'shot' && this.sim.act()) { sfx('click'); return true; } return false; }
+  fxColor() { const s = this.sim; let c, d = 1e9; for (const z of this.lv.zones) if (z.fx === s.fx && z.look) for (const p of z.shapes[0]) { const q = Math.hypot(p[0] - s.x, p[1] - s.z); if (q < d) { d = q; c = z.look; } } return c; }
   idle() { this.mode = 'idle'; this.pad.classList.remove('on'); this.dots.forEach(d => d.visible = false); this.ring.visible = false; }
 
   // ---------- input ----------
@@ -60,7 +65,7 @@ export class Game {
     this.pad.addEventListener('pointermove', e => { if (pull?.id === e.pointerId) pullMove(e); }); this.pad.addEventListener('pointerup', e => { if (pull?.id === e.pointerId) pullEnd(true); }); this.pad.addEventListener('pointercancel', e => { if (pull?.id === e.pointerId) pullEnd(false); });
     const cv = this.canvas;
     cv.addEventListener('pointerdown', e => {
-      if (this.mode === 'intro') return this.skipIntro(); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.mode === 'intro') return this.skipIntro(); if (this.act()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.mode === 'aim' && !pull && pts.size === 1) { const s = new V3(this.sim.x, this.sim.y, this.sim.z).project(this.cam), x = (s.x + 1) / 2 * innerWidth, y = (1 - s.y) / 2 * innerHeight; if (Math.hypot(e.clientX - x, e.clientY - y) < 44) pullStart(e); }
     });
     cv.addEventListener('pointermove', e => {
@@ -71,7 +76,7 @@ export class Game {
     });
     const up = e => { if (pull?.id === e.pointerId) pullEnd(e.type === 'pointerup'); pts.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom = clamp(this.zoom * (1 + e.deltaY * .001), .6, 2); }, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
-    this.keys = {}; addEventListener('keydown', e => { if (/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName) && !(e.target.tagName === 'BUTTON' && this.mode === 'aim' && e.target.closest('#hud'))) return; if (this.mode === 'intro' && (e.key === ' ' || e.key === 'Enter')) return this.skipIntro(); if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key) && this.mode === 'aim') { e.preventDefault(); if (e.key === ' ' && !this.keys[' ']) this.charge = 0; this.keys[e.key] = true; } if (e.key === 'v') this.over = !this.over; });
+    this.keys = {}; addEventListener('keydown', e => { if (/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName) && !(e.target.tagName === 'BUTTON' && this.mode === 'aim' && e.target.closest('#hud'))) return; if (this.mode === 'intro' && (e.key === ' ' || e.key === 'Enter')) return this.skipIntro(); if (this.mode === 'shot' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); this.act(); return; } if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key) && this.mode === 'aim') { e.preventDefault(); if (e.key === ' ' && !this.keys[' ']) this.charge = 0; this.keys[e.key] = true; } if (e.key === 'v') this.over = !this.over; });
     addEventListener('keyup', e => { if (e.key === ' ' && this.keys[' '] && this.mode === 'aim') this.shoot(this.power); this.keys[e.key] = false; }); addEventListener('blur', () => { this.keys = {}; });
   }
   shoot(p) {
@@ -91,7 +96,9 @@ export class Game {
   record() { const s = this.sim, r = v => Math.round(v * 1000) / 1000; const e = this.outEv; this.outEv = []; this.out.push([r(s.t), r(s.x), r(s.y), r(s.z), s.hidden ? 1 : 0, s.ride ? s.ride.i : -1, s.ride ? r(s.ride.u) : 0, ...(e.length ? [e] : [])]); }
   flush() { if (this.out.length) this.h.frames?.(this.out); this.out = []; }
   react(e) {
-    const t = e.type; if (t === 'trigger' && e.note !== undefined) note(e.note); else if (t === 'ride') sfx(e.snd || 'whoosh'); else if (t === 'sfx') sfx(e.snd); else if (['putt', 'wall', 'boing', 'land', 'boost', 'splash', 'cup', 'lip', 'knock'].includes(t)) sfx(t, e.speed);
+    const t = e.type; if (t === 'fx') { if (this.mode === 'watch') this.sim.fx = e.fx; if (e.fx) sfx('fx'); this.h.fx?.(e.fx, true); } if (['arrow', 'burn', 'fling'].includes(t)) sfx(t); if (t === 'pop') sfx('pop'); if (t === 'ouch') sfx('boing');
+    if (t === 'burn') this.burst(new V3(e.x, .8, e.z), 26, ['#ff7a1f', '#ffc928', '#ff4d2e'], 6); if (t === 'pop' || t === 'fling' || t === 'grab') this.burst(new V3(this.view().x, this.view().y + .3, this.view().z), 14, ['#ffffff', '#a8f0ff', '#ff9fd0'], 4);
+    if (t === 'trigger' && e.note !== undefined) note(e.note); else if (t === 'ride') sfx(e.snd || 'whoosh'); else if (t === 'sfx') sfx(e.snd); else if (['putt', 'wall', 'boing', 'land', 'boost', 'splash', 'cup', 'lip', 'knock'].includes(t)) sfx(t, e.speed);
     if (t === 'splash') this.burst(new V3(this.view().x, this.world.waterY ?? this.lv.killY + 1.4, this.view().z), 26, this.world.waterY !== undefined ? ['#ffffff', '#a8f0ff'] : ['#ffffff', '#ffe45e', '#ff7ad9'], 6);
     if (t === 'boing' || t === 'boost' || t === 'knock') this.burst(new V3(this.view().x, this.view().y + .2, this.view().z), 8, ['#ffffff', '#ffe45e'], 3); if (t === 'cup' && !this.mine) this.celebrate();
     this.world.event(e);
@@ -99,7 +106,7 @@ export class Game {
   celebrate() { const c = this.lv.cup; this.burst(new V3(c.x, c.y + .3, c.z), 90, ['#ff5d8f', '#ffd23f', '#5ee7ff', '#7ee081', '#b07bea', '#ffffff'], 9); }
   burst(p, n, cols, sp) { if (this.bits.length > 240) return; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(this.bitG ||= new THREE.BoxGeometry(.13, .13, .03), mat({ c: cols[i % cols.length], flat: true })); m.position.copy(p); m.scale.setScalar(.7 + Math.random()); this.world.scene.add(m); const a = Math.random() * 6.28, u = Math.random(); this.bits.push({ m, v: new V3(Math.cos(a) * sp * .35 * u, sp * (.5 + Math.random() * .6), Math.sin(a) * sp * .35 * u), t: 0, r: Math.random() * 9 }); } }
   // ---------- watching others ----------
-  remoteAim(m) { if (this.mode !== 'watch' || this.frames) return; this.yawT = m.a; this.power = m.p; const d = m.k - this.sim.t; if (Math.abs(d) > 2) this.sim.t = m.k; else this.sim.t += d * .25; }
+  remoteAim(m) { if (this.mode !== 'watch' || this.frames) return; this.yawT = m.a; this.power = m.p; for (const d of this.lv.knobDefs) if (Number.isFinite(m.kn?.[d.id])) this.lv.knobs[d.id] = m.kn[d.id]; const d = m.k - this.sim.t; if (Math.abs(d) > 2) this.sim.t = m.k; else this.sim.t += d * .25; }
   feed(f) { if (this.mode !== 'watch') return; if (!this.frames) { this.frames = []; this.ft = f[0][0] - .22; } this.frames.push(...f.filter(a => Array.isArray(a))); }
   /** Run fn once the replay buffer has drained. */
   whenSettled(fn) { if (this.mode === 'watch' && this.frames?.length) { this.pending = fn; this.pendT = performance.now(); } else fn(); }
@@ -111,20 +118,21 @@ export class Game {
     if (this.pending && (!F.length || performance.now() - this.pendT > 5000)) { const f = this.pending; this.pending = null; const wait = Math.max(30, (this.heldCup ? 1700 : 300) - (performance.now() - (this.settledAt ?? performance.now()))); F.length = 0; this.mode = 'idle'; setTimeout(f, wait); }
   }
   play(f) { if (Array.isArray(f[7])) { for (const e of f[7]) { if (e.type === 'cup') this.heldCup = true; if (e.type) this.react(e); } f[7] = null; } }
-  view() { const s = this.sim, rd = s.ride; return { x: s.x, y: s.y, z: s.z, ride: rd ? { id: this.lv.rides[rd.i]?.id, u: rd.u || 0 } : null }; }
+  view() { const s = this.sim, rd = s.ride; return { x: s.x, y: s.y, z: s.z, ride: rd ? { id: this.lv.rides[rd.i]?.id, u: rd.u || 0 } : null, fx: s.fx }; }
   // ---------- per-frame ----------
   frame(dt) {
     const s = this.sim, W = this.world; let moving = false;
     if (this.mode === 'shot') { this.advance(dt); moving = !s.done; } else if (this.mode === 'watch') { this.watch(dt); moving = !!this.frames?.length; } else { s.t += dt; if (this.active && this.mode === 'aim') s.settle(); }
     if (this.mode === 'aim') {
       const k = this.keys; if (k.ArrowLeft) this.yaw += dt * .9; if (k.ArrowRight) this.yaw -= dt * .9; if (k.ArrowUp) this.pitch = clamp(this.pitch + dt, .18, 1.25); if (k.ArrowDown) this.pitch = clamp(this.pitch - dt, .18, 1.25); if (k[' ']) { this.charge += dt * .8; const u = this.charge % 2; this.power = u < 1 ? u : 2 - u; this.h.power(this.power); }
-      if (performance.now() - (this.aimT || 0) > 110) { this.aimT = performance.now(); this.h.aim?.({ a: +this.yaw.toFixed(3), p: +this.power.toFixed(2), k: +s.t.toFixed(2) }); }
+      if (performance.now() - (this.aimT || 0) > 110) { this.aimT = performance.now(); this.h.aim?.({ a: +this.yaw.toFixed(3), p: +this.power.toFixed(2), k: +s.t.toFixed(2), ...(this.lv.knobDefs.length ? { kn: { ...this.lv.knobs } } : {}) }); }
     }
     this.aimDots(); const v = this.view(), b = this.balls.get(this.active);
-    if (b) { if (s.holed || this.heldCup) { b.sink = Math.min(1, b.sink + dt * 4); const c = this.lv.cup; b.set(s.x + (c.x - s.x) * b.sink, c.y + BALL_R - b.sink * .42, s.z + (c.z - s.z) * b.sink, false, dt); } else { b.sink = 0; b.set(s.x, s.y, s.z, moving, dt, this.yaw); } b.o.visible = !s.hidden && !(s.oob && this.mode === 'shot'); }
+    const act = this.mode === 'shot' ? s.canAct() : null; if (act !== this.actWas) { this.actWas = act; this.h.act?.(act); }
+    if (b) { b.setFx(s.fx, s.fx === 'sticky' && b.fx !== 'sticky' ? this.fxColor() : b.fxC); if (s.holed || this.heldCup) { b.sink = Math.min(1, b.sink + dt * 4); const c = this.lv.cup; b.set(s.x + (c.x - s.x) * b.sink, c.y + BALL_R - b.sink * .42, s.z + (c.z - s.z) * b.sink, false, dt); } else { b.sink = 0; b.set(s.x, s.y, s.z, moving, dt, this.yaw); } b.o.visible = !s.hidden && !(s.oob && this.mode === 'shot'); }
     for (const p of this.players) if (p.id !== this.active) this.place(p);
     const aiming = this.mode === 'aim' || (this.mode === 'watch' && !this.frames); this.ring.visible = aiming; if (aiming) { this.ring.position.set(s.x, s.y - BALL_R + .03, s.z); this.ring.scale.setScalar(1 + Math.sin(s.t * 5) * .08); }
-    this.camera(dt, v, moving); W.update(s.t, dt, v, this.cam);
+    this.camera(dt, v, moving); W.state.over = this.over; W.update(s.t, dt, v, this.cam);
     const c = this.lv.cup, near = Math.hypot(s.x - c.x, s.z - c.z) < 1.3 && Math.abs(s.y - c.y) < 1 && !aiming && this.mode !== 'attract'; W.flag.position.y += ((near ? 1.8 : 0) - W.flag.position.y) * Math.min(1, dt * 7);
     W.flag.rotation.y = Math.atan2(this.cam.position.x - c.x, this.cam.position.z - c.z);
     this.bits = this.bits.filter(q => { q.t += dt; q.v.y -= 11 * dt; q.v.multiplyScalar(1 - dt * .9); q.m.position.addScaledVector(q.v, dt); q.m.rotation.set(q.t * q.r, q.t * q.r * 1.3, 0); if (q.t > 2.2) { q.m.removeFromParent(); return false; } return true; });
@@ -132,7 +140,7 @@ export class Game {
   }
   aimDots() {
     const on = (this.mode === 'aim' || (this.mode === 'watch' && !this.frames)), D = this.dots; if (!on) { for (const d of D) d.visible = false; return; }
-    const g = this.ghost, s = this.sim, p = Math.max(.3, this.power); if (this.power > .03) { g.t = s.t; g.load({ x: s.x, y: s.y, z: s.z, plat: -1 }); g.shoot(Math.sin(this.yaw), Math.cos(this.yaw), powerToSpeed(p)); let n = 0; for (let i = 0; i < 100 && !g.done && !g.ride; i++) { g.step(); if (i % 6 === 5 && n < D.length) { D[n].position.set(g.x, g.y, g.z); D[n++].visible = true; } } for (; n < D.length; n++) D[n].visible = false; }
+    const g = this.ghost, s = this.sim, p = Math.max(.3, this.power); if (this.power > .03) { g.t = s.t; const far = this.lv.knobDefs.length > 0; g.load({ x: s.x, y: s.y, z: s.z, plat: -1, fx: s.fx }); g.shoot(Math.sin(this.yaw), Math.cos(this.yaw), powerToSpeed(p)); let n = 0; for (let i = 0; i < (far ? 288 : 100) && !g.done && (far || !g.ride); i++) { g.step(); if (i % (far ? 18 : 6) === 5 && n < D.length) { D[n].position.set(g.x, g.y, g.z); D[n++].visible = true; } } for (; n < D.length; n++) D[n].visible = false; }
     else D.forEach((d, i) => { d.visible = i < 8; const q = .55 + i * .34 + (s.t * .6 % .34), x = s.x + Math.sin(this.yaw) * q, z = s.z + Math.cos(this.yaw) * q; const gr = this.lv.yOf(x, z, s.y + .6); d.position.set(x, gr > -50 ? gr + .14 : s.y, z); });
   }
   camera(dt, v, moving) {
@@ -141,8 +149,11 @@ export class Game {
     if (c.view) c.clearViewOffset();
     if (this.mode === 'intro') { this.it += dt; const u = ease(clamp(this.it / this.iDur, 0, 1)), p = this.a.clone().lerp(this.b, u), o = (1 - u) * 5; c.position.set(p.x + Math.sin(u * 3) * 4 * (1 - u), p.y + 3.6 + o * .7 + Math.sin(u * Math.PI) * 4, p.z - 6 - o * .6); this.look.set(p.x, p.y + .5, p.z + u * 2.5); c.lookAt(this.look); if (this.it >= this.iDur) { this.mode = 'idle'; this.iDone?.(); } return; }
     if (this.over) { let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (const L of this.lv.layers) { a = Math.min(a, L.bbox[0]); d = Math.min(d, L.bbox[1]); b = Math.max(b, L.bbox[2]); e = Math.max(e, L.bbox[3]); } const x = (a + b) / 2, z = (d + e) / 2, H = Math.max((e - d) * (tall ? .95 : 1.15), (b - a) * (tall ? 1.9 : 1)) + 5; c.position.lerp(new V3(x, H, z - H * .42), k); this.look.lerp(new V3(x, 0, z), k); c.lookAt(this.look); return; }
-    if (this.mode === 'shot' && moving) { const sp = Math.hypot(this.sim.vx, this.sim.vz); if (this.sim.ride) { const d = this.world.state.dir; if (Math.hypot(d.x, d.z) > .4) this.yaw += angDiff(Math.atan2(d.x, d.z), this.yaw) * dt * 1.1; } else if (sp > 2.5) this.yaw += clamp(angDiff(Math.atan2(this.sim.vx, this.sim.vz), this.yaw), -1, 1) * dt * .5; }
-    const far = v.ride ? 1.45 : 1, D = (tall ? 7.6 : 6.6) * this.zoom * far, h = Math.sin(this.pitch) * D, r = Math.cos(this.pitch) * D, y = Math.max(v.y, this.lv.killY + 1.8);
+    if (this.mode === 'shot' && moving) { const sp = Math.hypot(this.sim.vx, this.sim.vz); if (this.sim.ride) { if (this.lv.rides[this.sim.ride.i].act) return this.follow(v, k); const d = this.world.state.dir; if (Math.hypot(d.x, d.z) > .4) this.yaw += angDiff(Math.atan2(d.x, d.z), this.yaw) * dt * 1.1; } else if (sp > 2.5) this.yaw += clamp(angDiff(Math.atan2(this.sim.vx, this.sim.vz), this.yaw), -1, 1) * dt * .5; }
+    this.follow(v, k, dt);
+  }
+  follow(v, k, dt = .016) {
+    const c = this.cam, tall = innerWidth < innerHeight; const far = v.fx === 'bubble' ? 1.35 : v.ride ? 1.45 : 1, D = (tall ? 7.6 : 6.6) * this.zoom * far, h = Math.sin(this.pitch) * D, r = Math.cos(this.pitch) * D, y = Math.max(v.y, this.lv.killY + 1.8);
     const tgt = new V3(v.x - Math.sin(this.yaw) * r, y + h, v.z - Math.cos(this.yaw) * r), hard = this.mode === 'aim' ? 1 - Math.exp(-dt * 11) : k; c.position.lerp(tgt, hard); this.look.lerp(new V3(v.x + Math.sin(this.yaw) * 1.6, y + .35, v.z + Math.cos(this.yaw) * 1.6), Math.max(hard, k)); c.lookAt(this.look);
   }
 }

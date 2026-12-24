@@ -24,6 +24,11 @@ export function drawFace(g, id, x, y, r, base = true) {
   if (id === 'penguin') { c(-.24, .02, .4, '#fff', 1.1); c(.24, .02, .4, '#fff', 1.1); c(0, .34, .42, '#fff', .8); eyes(.26, -.08, .13); g.fillStyle = '#ff9f43'; g.beginPath(); g.moveTo(x - .15 * r, y + .1 * r); g.lineTo(x + .15 * r, y + .1 * r); g.lineTo(x, y + .32 * r); g.fill(); }
   if (id === 'unicorn') { eyes(.36, -.02); smile(.2, .16); cheeks('#ff9fd0'); ['#ff7ad9', '#ffd23f', '#5ee7ff'].forEach((f, i) => line(.12, f, [-.4 + i * .3, -.55], [-.22 + i * .3, -.85])); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(x - .12 * r, y - .3 * r); g.lineTo(x + .12 * r, y - .3 * r); g.lineTo(x, y - .8 * r); g.fill(); }
 }
+/** How each effect looks and what we tell the player about it. */
+export const FX_LOOK = {
+  sticky: { c: '#ff9fd0', name: 'Sticky!', info: 'Slow, but grips steep hills' }, slick: { c: '#ffd633', name: 'Slippery!', info: 'Rolls much farther' }, fire: { c: '#ff7a1f', name: 'On fire!', info: 'Burns hay and gates' },
+  tiny: { c: '#b07bea', name: 'Teeny tiny!', info: 'Fits through mouse holes' }, frost: { c: '#9fe8ff', name: 'Frosty!', info: 'Freezes water so you can cross' }, bubble: { c: '#d6f7ff', name: 'Bubble!', info: 'Tap to pop it' }
+};
 const cache = {};
 export function avatar(id, px = 96) { const k = id + px; if (cache[k]) return cache[k]; const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); drawFace(g, id, px / 2, px / 2, px * .47); g.strokeStyle = 'rgba(42,28,63,.18)'; g.lineWidth = px * .03; g.beginPath(); g.arc(px / 2, px / 2, px * .455, 0, 7); g.stroke(); return cache[k] = c.toDataURL(); }
 const tex = {};
@@ -31,13 +36,28 @@ function ballTex(id) { if (tex[id]) return tex[id]; const c = document.createEle
 export class BallView {
   constructor(id, R) {
     this.R = R * 1.12; this.o = new THREE.Group(); this.m = new THREE.Mesh(new THREE.SphereGeometry(this.R, 28, 20), new THREE.MeshStandardMaterial({ map: ballTex(id), roughness: .28 })); this.m.castShadow = true; this.o.add(this.m); this.prev = new THREE.Vector3(); this.id = id; this.sink = 0;
-    this.trail = []; const c = new THREE.Color(skinById(id).c); if (id === 'penguin') c.set('#8fb0ff'); for (let i = 0; i < 14; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(this.R * .7, 8, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .4 * (1 - i / 14), depthWrite: false })); d.visible = false; this.trail.push(d); } this.hist = [];
+    this.fxG = {}; this.fx = null; this.size = 1; this.trail = []; const c = new THREE.Color(skinById(id).c); if (id === 'penguin') c.set('#8fb0ff'); for (let i = 0; i < 14; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(this.R * .7, 8, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .4 * (1 - i / 14), depthWrite: false })); d.visible = false; this.trail.push(d); } this.hist = [];
+  }
+  setFx(fx, color) {
+    fx ||= null; if (fx === this.fx && (!color || color === this.fxC)) return; this.fx = fx; this.fxC = color; for (const g of Object.values(this.fxG)) g.visible = false; this.m.material.emissive.set(fx === 'fire' ? '#ff4a00' : fx === 'frost' ? '#3f9fd8' : '#000000'); this.m.material.emissiveIntensity = .45; this.m.material.roughness = fx === 'slick' ? .03 : .28;
+    if (!fx || fx === 'tiny') return; const g = this.fxG[fx] ||= this.aura(fx); g.visible = true; if (fx === 'sticky' && color) g.children.forEach(m => m.material.color.set(color));
+  }
+  aura(fx) {
+    const g = new THREE.Group(), R = this.R, add = (geo, o, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(o)); m.position.set(x, y, z); g.add(m); return m; };
+    if (fx === 'bubble') { add(new THREE.SphereGeometry(R * 2.5, 24, 18), { color: '#d6f7ff', transparent: true, opacity: .32, roughness: .05, depthWrite: false }, 0, 0, 0); add(new THREE.SphereGeometry(R * .32, 10, 8), { color: '#ffffff', emissive: '#ffffff' }, -R * 1.1, R * 1.5, -R * 1.3).scale.set(1.4, .8, .6); }
+    if (fx === 'fire') for (let i = 0; i < 7; i++) { const a = i * .9; add(new THREE.ConeGeometry(R * .38, R * 1.7, 7), { color: i % 2 ? '#ffc928' : '#ff6a1f', emissive: i % 2 ? '#ff9a00' : '#ff3a00', emissiveIntensity: .9 }, Math.cos(a) * R * .75 * (i ? 1 : 0), R * (i ? .9 : 1.4), Math.sin(a) * R * .75 * (i ? 1 : 0)); }
+    if (fx === 'sticky') for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - (i + .5) / 4.5, q = Math.sqrt(1 - y * y); add(new THREE.SphereGeometry(R * .42, 10, 8), { color: '#ff9fd0', roughness: .7 }, Math.cos(a) * q * R * .85, y * R * .85, Math.sin(a) * q * R * .85); }
+    if (fx === 'frost') for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - (i + .5) / 6, q = Math.sqrt(Math.max(0, 1 - y * y)); const m = add(new THREE.ConeGeometry(R * .2, R * .8, 5), { color: '#e2f8ff', emissive: '#6fc8f0', emissiveIntensity: .4, roughness: .1 }, Math.cos(a) * q * R * 1.1, y * R * 1.1, Math.sin(a) * q * R * 1.1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), m.position.clone().normalize()); }
+    if (fx === 'slick') for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(R * .22, 8, 6), { color: '#fff3a0', emissive: '#ffd633', emissiveIntensity: .5, roughness: .05 }, 0, 0, 0);
+    if (fx === 'sticky') this.m.add(g); else this.o.add(g); return g;
   }
   addTo(s) { s.add(this.o, ...this.trail); }
   remove() { this.o.removeFromParent(); this.trail.forEach(t => t.removeFromParent()); }
   set(x, y, z, moving, dt, yaw) {
     const p = this.o.position; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); p.set(x, y + this.R * .06, z);
     if (d > 1e-5 && d < 1) { this.m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / this.R)); }
+    this.age = (this.age || 0) + dt; this.size += ((this.fx === 'tiny' ? .5 : 1) - this.size) * Math.min(1, dt * 8); this.o.scale.setScalar(this.size); p.y -= this.R * .9 * (1 - this.size); const A = this.age, G = this.fxG[this.fx];
+    if (this.fx === 'fire') G.children.forEach((m, i) => { m.scale.y = .8 + Math.sin(A * 17 + i * 2) * .35; }); if (this.fx === 'slick') G.children.forEach((m, i) => { const a = A * 5 + i * 1.257; m.position.set(Math.cos(a) * this.R * 1.35, Math.sin(A * 7 + i * 2) * this.R * .7, Math.sin(a) * this.R * 1.35); }); if (this.fx === 'bubble') G.scale.set(1 + Math.sin(A * 5) * .05, 1 - Math.sin(A * 5) * .05, 1);
     if (!moving && yaw !== undefined) this.m.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw - Math.PI / 2 + Math.PI), Math.min(1, dt * 5));
     if (moving) { this.hist.unshift([x, y, z]); if (this.hist.length > 60) this.hist.pop(); } else if (this.hist.length) this.hist.splice(-3);
     this.trail.forEach((t, i) => { const h = this.hist[(i + 1) * 2]; t.visible = !!h && this.o.visible; if (h) { t.position.set(...h); t.scale.setScalar(1 - i / 16); } });

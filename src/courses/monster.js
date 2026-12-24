@@ -23,9 +23,9 @@ export default {
   },
   holes: [
     {
-      name: 'Snore Wars', par: 3, joke: 'Do not wake Gerald. Gerald is a biter.', tee: [0, 0], cup: [0, 17.8], seed: 1,
+      name: 'Snore Wars', par: 3, joke: 'Do not wake Gerald. Gerald is a biter.', tip: 'Putt when Gerald breathes out, or roll through the jam so his snores cannot push you around.', tee: [0, 0], cup: [0, 17.8], seed: 1,
       layers: [{ shapes: [...path([[0, -1.2], [0, 4], [1.9, 8], [-.4, 12], [0, 16]], 3), circle(0, 17.4, 3)], tex: RUG }],
-      zones: [{ shapes: [box(-4, 2.5, 5, 15)], force: t => [0, 4.2 * sin(t * 1.25)] }],
+      zones: [{ shapes: [box(-4, 2.5, 5, 15)], force: t => [0, 4.2 * sin(t * 1.25)] }, { shapes: [blob(.8, 2.9, .6, .2, 5)], fx: 'sticky', look: '#c2417a' }],
       posts: [{ x: 1.9, z: 8.4, r: .42, id: 'sock', say: 'Shhhh! He just got to sleep!', make: sock('#ffd23f') }],
       keep: [[0, 24, 5]],
       decor(k) {
