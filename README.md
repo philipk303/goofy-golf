@@ -4,6 +4,8 @@ A silly 3D mini golf game for phones, tablets and computers: 6 themed courses, 3
 
 | Course | What you putt through |
 | --- | --- |
+| Wobbly World | coaster cars, a carousel of flinging animals, cotton candy and butter, an adjustable launch ramp, bubble archery, a Ferris wheel |
+| Wizard's Whoopsie Lab | fire and hay, a shrinking potion, a freezing pond, a potion for each door, balloon choices, a dragon and a catapult |
 | Snack Attack | bacon, a spinning donut, spaghetti tubes, a soup bowl, a sushi conveyor, a spiral cake |
 | The Silly Sea | rubber ducks, a whale's blowhole, an octopus conductor, turtle taxis, a bath drain, a tipsy pirate ship |
 | Space Oddballs | a UFO cow ride, planet pinball, a black hole, low-gravity frog leaps, a disco, a loop and a rocket |
@@ -23,9 +25,9 @@ Open http://localhost:3000. To try it on a phone, use your computer's network ad
 
 ## Deploy on Render
 
-1. Push this folder to a GitHub repository.
+1. Push your changes to GitHub.
 2. Create a Postgres database and copy its connection string (see below).
-3. In Render choose **New > Blueprint**, pick the repository, and paste the string when it asks for `DATABASE_URL`.
+3. [Open the Blueprint in Render](https://dashboard.render.com/blueprint/new?repo=https://github.com/philipk303/goofy-golf). You can also choose **New > Blueprint** and pick the repository. Paste the string when it asks for `DATABASE_URL`.
 
 The table is created on first start. Check `/healthz`: it should say `"store":"postgres"` and `"db":true`.
 
