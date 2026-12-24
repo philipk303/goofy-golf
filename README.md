@@ -1,1 +1,52 @@
-# goofy-golf
+# Goofy Golf
+
+A silly 3D mini golf game for phones, tablets and computers: 4 themed courses, 24 holes, turn-based multiplayer and a persistent leaderboard.
+
+| Course | What you putt through |
+| --- | --- |
+| Snack Attack | bacon, a spinning donut, spaghetti tubes, a soup bowl, a sushi conveyor, a spiral cake |
+| The Silly Sea | rubber ducks, a whale's blowhole, an octopus conductor, turtle taxis, a bath drain, a tipsy pirate ship |
+| Space Oddballs | a UFO cow ride, planet pinball, a black hole, low-gravity frog leaps, a disco, a loop and a rocket |
+| Monster Pajama Party | a snoring monster's breath, a playable piano, a sock-eating washer, ghost bowling, Frankenkitty, a toy train |
+
+## Run it
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000. To try it on a phone, use your computer's network address on the same Wi-Fi.
+
+## Deploy on Render
+
+1. Push this folder to a GitHub repository.
+2. Create a Postgres database and copy its connection string (see below).
+3. In Render choose **New > Blueprint**, pick the repository, and paste the string when it asks for `DATABASE_URL`.
+
+The table is created on first start. Check `/healthz`: it should say `"store":"postgres"` and `"db":true`.
+
+**Which database?** Any Postgres works. Render's free Postgres expires after 30 days, so for a leaderboard that lasts use a paid Render database or a free tier elsewhere that does not expire, such as Neon. Without `DATABASE_URL`, scores go to a local file that Render wipes on every restart. Alternatively attach a paid Render disk and set `DATA_DIR` to its mount path.
+
+**Free web plan:** the server sleeps when idle, so the first visit takes a while, and a restart ends online games in progress. Rooms live in memory, so run a single instance.
+
+## How it works
+
+- `src/courses/` hole layouts and scenery. A hole is plain data (floor shapes, movers, rides, zones) plus a `decor` function.
+- `src/sim/` ball physics, with no rendering code, so it also runs in Node.
+- `src/render/`, `src/game.js` Three.js scene, camera, input and shot replay.
+- `src/match.js` turn and scoring rules, shared by the server and offline play.
+- `server/` static files, rooms over WebSocket, leaderboard API.
+
+Online, the player who is putting simulates the ball and everyone else watches the stream. Scores are sanity-checked on the server, but someone determined could still fake one.
+
+## Checks
+
+```bash
+npm test
+```
+
+`npm run solve` has a bot finish every hole and report the fewest strokes it found. Run it after changing a layout. `test/e2e.mjs`, `test/shots.mjs` and `test/art.mjs` need Playwright.

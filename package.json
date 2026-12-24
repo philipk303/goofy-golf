@@ -1,0 +1,26 @@
+{
+  "name": "goofy-golf",
+  "version": "1.0.0",
+  "description": "Goofy Golf: a silly 3D mini golf game with turn-based multiplayer and a persistent leaderboard",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server/index.js",
+    "dev": "node build.mjs && node server/index.js",
+    "test": "node --test test/server.test.mjs test/sim.test.mjs",
+    "solve": "node test/solve.mjs"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}
