@@ -31,7 +31,7 @@ const multi = () => S?.players.length > 1, cur = () => S?.state?.players.find(p 
 
 // ---------- touch or keyboard ----------
 // Key labels follow whatever was used last, so a tablet with a keyboard and a laptop with a touch screen both get the right words.
-let desk = matchMedia('(hover: hover) and (pointer: fine)').matches, byKey = false;
+const hasMouse = matchMedia('(hover: hover) and (pointer: fine)'); let desk = hasMouse.matches, byKey = false;
 function setDesk(on) { if (on === desk && body.classList.contains('desk') === on) return; desk = on; body.classList.toggle('desk', on); keySheet(); if (S?.state && !hud.hidden && game.mode === 'aim') coach(); }
 /** Our own words for the action key: courses are written for touch. */
 const words = s => desk ? s.replace(/\btap to\b/g, 'press Space to').replace(/\bTap to\b/g, 'Press Space to') : s;
@@ -98,7 +98,7 @@ const hooks = {
 let game; try { game = window.__game = new Game($('#view'), $('#pad'), hooks); } catch (e) { noGraphics(); throw e; }
 game.style = prefs.style;
 for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, unlock, { capture: true });
-addEventListener('pointerdown', e => { byKey = false; if (e.pointerType === 'touch') setDesk(false); }, { capture: true });
+addEventListener('pointerdown', e => { byKey = false; if (e.pointerType === 'touch') setDesk(false); else if (hasMouse.matches) setDesk(true); }, { capture: true });
 
 // ---------- contraption controls ----------
 function knobs(show) {
@@ -174,9 +174,9 @@ let attractN = Math.random() * COURSES.length | 0;
 function attract() { if (game.mode === 'attract') return; const c = COURSES[attractN++ % COURSES.length]; game.attract(c, { park: 1, wizard: 3, snack: 1, sea: 2, space: 0, monster: 4 }[c.id]); }
 const EYE = '<i class="eye"></i>';
 function home() {
-  S = null; overlay = false; held = null; theme(null); hud.hidden = true; hooks.fx(null); music(null); attract(); document.title = 'Goofy Golf'; const sv = saved();
+  cleanUp(); S = null; overlay = false; held = null; theme(null); hud.hidden = true; hooks.fx(null); music(null); attract(); document.title = 'Goofy Golf'; const sv = saved();
   screen('home', `<div class="home"><h1 class="logo" aria-label="Goofy Golf"><span class="w">G${EYE}${EYE}fy</span><br><span class="lf">G<img src="${avatar(me.skin, 192)}" alt="">lf</span></h1><div class="menu">
-    ${sv ? `<button class="me resume" id="resume" data-first><img src="${IMG(sv.course.id)}" alt=""><div><b>Keep playing</b><span>${sv.course.name}, hole ${sv.match.hole + 1}${sv.match.players.length > 1 ? ` with ${sv.match.players.length} golfers` : ''}</span></div>${ICON.next}</button>` : ''}
+    ${sv ? `<button class="me resume" id="resume" data-first><img src="${IMG(sv.course.id)}" alt=""><div><b>Keep playing</b><span>Hole ${sv.match.hole + 1}, ${sv.course.name}</span></div>${ICON.next}</button>` : ''}
     <button class="btn pink big" id="solo">Play</button>
     <div class="row">${OFFLINE ? '' : `<button class="btn" id="online">${ICON.globe}<span>Online<small>with friends</small></span></button>`}<button class="btn sea" id="pass">${ICON.group}<span>Same device<small>2 to 6 golfers</small></span></button></div>
     <button class="me" id="who"><img src="${avatar(me.skin)}" alt=""><div><b>${esc(me.name)}</b><span>Playing as ${esc(skinById(me.skin).name)}</span></div><em>Change</em></button>
@@ -244,7 +244,7 @@ async function board(id = S?.course.id || COURSES[0].id, per = 'all', done = hom
 }
 
 // ---------- online ----------
-function signal(lost) { $('#signal').hidden = !lost; }
+function signal(lost) { $('#signal').hidden = !lost; body.classList.toggle('lost', lost); }
 function online(code = '', oops = '') {
   screen('online', panel('Play online', `<div class="line"><input type="text" id="cd" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Game code from a friend" value="${esc(code)}"><button class="btn" id="jn">Join</button></div><p class="note ${oops ? 'oops' : ''}" id="msg" role="status">${esc(oops) || 'Got a code from a friend? Type its 4 letters.'}</p><div class="or">or</div><button class="btn pink" id="mk">Start a new game</button><p class="note">Up to 6 golfers, each on their own phone or computer.</p><button class="me" id="who"><img src="${avatar(me.skin)}" alt=""><div><b>${esc(me.name)}</b><span>Playing as ${esc(skinById(me.skin).name)}</span></div><em>Change</em></button>`));
   const cd = ui.querySelector('#cd'); if (code) ui.querySelector('#jn').classList.add('pink');
@@ -299,7 +299,7 @@ function startLocal(course, list) {
   const ps = list.map((p, i) => ({ id: 'p' + i, name: p.name, skin: p.skin, pid: i ? me.pid + ':' + p.name.toLowerCase().replace(/[^a-z0-9]/g, '-') : me.pid }));
   begin('local', course, ps, ps.map(p => p.id)); S.match = new Match(course.id, course.holes.map(h => h.par), ps, ps.length > 1 ? away : {}); getRound(); apply(S.match.state());
 }
-function begin(kind, course, players, mine) { clearTimeout(game.after); S = { kind, course, players, mine }; overlay = false; held = null; lastTurn = null; shown = { hole: -1, turnNo: -1, phase: '' }; lastEnd = null; theme(course); unlock(); music(course.music); }
+function begin(kind, course, players, mine) { cleanUp(); clearTimeout(game.after); S = { kind, course, players, mine }; overlay = false; held = null; lastTurn = null; shown = { hole: -1, turnNo: -1, phase: '' }; lastEnd = null; theme(course); unlock(); music(course.music); }
 /** A game on this device survives a reload, a flat battery or a trip to the title screen. */
 function keep() { store.set('save', S?.kind === 'local' && S.match.phase !== 'final' ? { v: 1, at: Date.now(), players: S.players, match: S.match.save(), round: S.round, course: S.course.id } : null); }
 function saved() {
@@ -310,8 +310,8 @@ function resume(s) {
   begin('local', s.course, s.players, s.players.map(p => p.id)); S.round = s.round; S.match = Match.restore(s.match, s.players.length > 1 ? away : {});
   if (s.match.phase === 'score') { game.load(s.course, s.match.hole, s.match.players); game.idle(); hud.hidden = false; } apply(S.match.state());
 }
-async function getRound() {
-  if (OFFLINE || !S || S.round || S.kind !== 'local') return; const s = S;
+async function getRound(s = S) {
+  if (OFFLINE || !s || s.round || s.kind !== 'local') return;
   try { const r = await fetch('/api/round', { method: 'POST', body: JSON.stringify({ course: s.course.id }) }); if (r.ok) { s.round = (await r.json()).id; if (S === s) keep(); } } catch { /* retried on the next hole */ }
 }
 function strip() {
@@ -356,31 +356,35 @@ function card() {
 function finish() {
   const st = S.state, c = S.course, m0 = st.players.find(p => S.mine.includes(p.id)); sfx('ace');
   if (m0 && !m0.left) { const b = store.get('best.' + c.id), t = total(m0); S.pb = !b || t < b; if (S.pb) store.set('best.' + c.id, t); }
-  if (!overlay) finalScreen(); if (S.kind === 'local') submit(S);
+  if (!overlay) finalScreen(); party(); if (S.kind === 'local') submit(S);
 }
 async function submit(s) {
-  s.save = 'busy'; s.ranks ||= {}; s.sent ||= {}; const redraw = () => { if (S === s && view === 'final') finalScreen(); };
+  s.save = 'busy'; s.ranks ||= {}; s.sent ||= {}; const redraw = () => { const e = S === s && view === 'final' && ui.querySelector('.posted'); if (e) { e.innerHTML = posted(); click('#re', () => submit(s)); } }; redraw();
   if (OFFLINE) { const k = 'local.' + s.course.id, rows = store.get(k, []); for (const p of s.state.players) rows.push({ name: p.name, skin: p.skin, strokes: total(p) }); rows.sort((a, b) => a.strokes - b.strokes); store.set(k, rows.slice(0, 30)); s.save = 'local'; return redraw(); }
   const post = p => fetch('/api/scores', { method: 'POST', body: JSON.stringify({ round: s.round, name: p.name, skin: p.skin, pid: s.players.find(q => q.id === p.id).pid, holes: p.scores }) });
   try {
-    await getRound(); for (const p of s.state.players) {
+    await getRound(s); for (const p of s.state.players) {
       if (s.sent[p.id]) continue; let r = await post(p);
-      if (r.status === 400 && !s.fresh) { s.fresh = true; s.round = null; await getRound(); await new Promise(ok => setTimeout(ok, 21e3)); r = await post(p); } // the server restarted mid-round and forgot us: sign in again
+      if (r.status === 400 && !s.fresh) { s.fresh = true; s.round = null; await getRound(s); await new Promise(ok => setTimeout(ok, 21e3)); r = await post(p); } // the server restarted mid-round and forgot us: sign in again
       if (!r.ok) throw 0; s.ranks[p.id] = (await r.json()).rank; s.sent[p.id] = 1;
     } s.save = 'ok';
   } catch { s.save = 'fail'; s.fresh = false; } redraw();
 }
-const confetti = () => `<div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i * .13 % 1.7).toFixed(2)}s;--s:${(2.6 + i * .41 % 2).toFixed(2)}s;--r:${i * 47 % 360}deg;background:${['#ff5d8f', '#ffd23f', '#5ee7ff', '#7ee081', '#b07bea'][i % 5]}"></i>`).join('')}</div>`;
+function party() { cleanUp(); const e = document.createElement('div'); e.className = 'confetti'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i * .13 % 1.7).toFixed(2)}s;--s:${(2.6 + i * .41 % 2).toFixed(2)}s;--r:${i * 47 % 360}deg;background:${['#ff5d8f', '#ffd23f', '#5ee7ff', '#7ee081', '#b07bea'][i % 5]}"></i>`).join(''); body.append(e); setTimeout(() => e.remove(), 16000); }
+const cleanUp = () => document.querySelectorAll('.confetti').forEach(e => e.remove());
+/** What became of this round on the leaderboard. */
+function posted() {
+  const isNet = S.kind === 'net', c = S.course, w = S.state.players.filter(p => !p.left).sort((a, b) => total(a) - total(b))[0], solo = S.state.players.length < 2, r = ((isNet ? room?.ranks : S.ranks) || {})[isNet ? net?.id : w.id];
+  return S.save === 'fail' ? 'We could not reach the leaderboard, so this round is not posted yet. <button class="btn small" id="re">Try again</button>' : r ? `${solo || isNet ? 'You are' : `${esc(w.name)} is`} number ${r} on ${theLb(c)} leaderboard!` : S.save === 'local' ? 'Saved to the scores on this device.' : 'Chiselling your score into the leaderboard…';
+}
 function finalScreen() {
   const st = S.state, c = S.course, ps = st.players.filter(p => !p.left).sort((a, b) => total(a) - total(b)), par = parOf(c), w = ps[0]; if (!w) return quit();
-  const isNet = S.kind === 'net', ranks = (isNet ? room?.ranks : S.ranks) || {}, host = isNet && room?.host === net?.id, solo = ps.length < 2, place = p => 1 + ps.filter(q => total(q) < total(p)).length, tie = !solo && total(ps[1]) === total(w), d = total(w) - par;
-  const who = isNet ? net?.id : w.id, r = ranks[who], whose = solo || isNet ? 'You are' : `${esc(w.name)} is`;
-  const msg = S.save === 'fail' ? 'We could not reach the leaderboard, so this round is not posted yet.' : r ? `${whose} number ${r} on ${theLb(c)} leaderboard!` : S.save === 'local' ? 'Saved to the scores on this device.' : 'Chiselling your score into the leaderboard…';
+  const isNet = S.kind === 'net', host = isNet && room?.host === net?.id, solo = ps.length < 2, place = p => 1 + ps.filter(q => total(q) < total(p)).length, tie = !solo && total(ps[1]) === total(w), d = total(w) - par;
   const top = solo ? `<div class="winner"><img src="${avatar(w.skin, 192)}" alt=""><div><b>${total(w)}</b><span>${plural(total(w), 'stroke').replace(/^\d+ /, '')}, ${d === 0 ? 'right on par' : d < 0 ? `${-d} under par` : `${d} over par`}</span>${S.pb ? '<em>New personal best!</em>' : store.get('best.' + c.id) ? `<em class="old">Your best is ${store.get('best.' + c.id)}</em>` : ''}</div></div>${scoreTable(st, -1)}`
     : `<div class="podium">${[ps[1], ps[0], ps[2]].filter(Boolean).map(p => `<div class="p${Math.min(3, place(p))}"><img src="${avatar(p.skin, 192)}" alt=""><b>${esc(p.name)}</b><i>${total(p)}<small>${rel(total(p) - par)}</small></i></div>`).join('')}</div>${ps.length > 3 ? `<div class="golfers rest">${ps.slice(3).map(p => `<div><span class="g"><u>${place(p)}</u><img src="${avatar(p.skin)}" alt=""><b>${esc(p.name)}</b><em>${total(p)}</em></span></div>`).join('')}</div>` : ''}`;
-  screen('final', confetti() + panel(!solo ? (tie ? 'It is a tie!' : `${esc(w.name)} wins!`) : d < 0 ? 'Golf legend!' : d <= 4 ? 'Splendid putting!' : 'What a journey!', `${top}<p class="note posted">${msg}${S.save === 'fail' ? ' <button class="btn small" id="re">Try again</button>' : ''}</p>${host ? `<h3>Next round</h3>${cards(room.course)}` : ''}`,
+  screen('final', panel(!solo ? (tie ? 'It is a tie!' : `${esc(w.name)} wins!`) : d < 0 ? 'Golf legend!' : d <= 4 ? 'Splendid putting!' : 'What a journey!', `${top}<p class="note posted">${posted()}</p>${host ? `<h3>Next round</h3>${cards(room.course)}` : ''}`,
     `${isNet && !host ? '<p class="note">Waiting for the host to start another round…</p>' : `<button class="btn pink" id="ag">Play again</button>${isNet ? '' : '<button class="btn plain" id="ot">Another course</button>'}`}<button class="btn plain" id="lb">High scores</button>`, { x: 'Home', cls: host ? 'mid' : '' }));
-  click('#re', () => { submit(S); finalScreen(); }); click('#ag', () => { if (isNet) net.send({ t: 'start' }); else startLocal(c, S.players); }); click('#ot', () => { const s = S; courses(q => startLocal(q, s.players), finalScreen); }); click('#lb', () => board(c.id, 'all', finalScreen)); click('#x', quit); click('.card', b => net.send({ t: 'course', course: b.dataset.c }));
+  click('#re', () => submit(S)); click('#ag', () => { if (isNet) net.send({ t: 'start' }); else startLocal(c, S.players); }); click('#ot', () => { const s = S; courses(q => startLocal(q, s.players), finalScreen); }); click('#lb', () => board(c.id, 'all', finalScreen)); click('#x', quit); click('.card', b => net.send({ t: 'course', course: b.dataset.c }));
 }
 
 // ---------- HUD ----------

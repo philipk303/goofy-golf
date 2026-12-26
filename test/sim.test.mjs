@@ -18,3 +18,7 @@ test('turn order, penalties, limit and leaving', () => {
   const m = new Match('snack', [2, 3], [{ id: 'a' }, { id: 'b' }, { id: 'c' }]); assert.equal(m.turn, 'a'); assert.equal(m.shot('b', {}), false); m.shot('a', { oob: true }); assert.equal(m.get('a').strokes, 2); assert.equal(m.turn, 'b'); m.shot('b', { holed: true }); assert.equal(m.turn, 'c'); m.shot('c', {}); assert.equal(m.turn, 'a'); m.leave('a'); assert.equal(m.turn, 'c'); for (let i = 0; i < 9; i++) m.shot('c', {}); assert.equal(m.phase, 'score'); assert.equal(m.get('c').scores[0], LIMIT);
   m.next(); assert.equal(m.hole, 1); assert.equal(m.turn, 'b'); m.shot('b', { holed: true }); m.shot('c', { holed: true }); m.next(); assert.equal(m.phase, 'final'); assert.deepEqual(m.get('a').scores, [LIMIT, LIMIT]);
 });
+test('a saved match carries on exactly where it was', () => {
+  const away = p => p.d ?? 9, a = new Match('snack', [2, 3], [{ id: 'a', name: 'A', skin: 'pig' }, { id: 'b', name: 'B', skin: 'cat' }], { away }); a.shot('a', { d: 4, pos: { x: 1, y: 0, z: 2, plat: -1 } }); const b = Match.restore(JSON.parse(JSON.stringify(a.save())), { away }); assert.deepEqual(b.state(), a.state()); assert.equal(b.turn, 'b');
+  for (const m of [a, b]) { m.shot('b', { holed: true }); m.shot('a', { holed: true }); m.next(); } assert.deepEqual(b.state(), a.state()); assert.equal(b.turn, 'b', 'honours survive the save');
+});

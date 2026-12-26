@@ -55,9 +55,9 @@ export class Game {
   // ---------- input ----------
   input() {
     const pts = new Map(); let pinch = 0, pull = null;
-    const pullStart = e => { pull = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: this.yaw, low: 0, tr: [] }; this.pad.classList.add('grab'); sfx('squeak'); };
+    const pullStart = e => { const full = Math.min(150, innerHeight * .19); pull = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: this.yaw, low: 0, tr: [], range: clamp(innerHeight - e.clientY - 14, 72, full) }; /* full power is always reachable before the finger runs off the screen */ this.pad.classList.add('grab'); sfx('squeak'); };
     const pullMove = e => {
-      const dx = e.clientX - pull.x, dy = e.clientY - pull.y, knob = this.pad.firstElementChild, range = Math.min(150, innerHeight * .19);
+      const dx = e.clientX - pull.x, dy = e.clientY - pull.y, knob = this.pad.firstElementChild, range = pull.range;
       pull.tr.push([performance.now(), e.clientX, e.clientY]); if (pull.tr.length > 12) pull.tr.shift();
       knob.style.transform = `translate(${clamp(dx, -46, 46) * .5}px, ${clamp(dy, -46, 110) * .55}px)`;
       if (this.style === 'swing') { const back = clamp(dy / range, 0, 1); pull.low = Math.max(pull.low, back); this.power = back; if (pull.low > .12 && dy < -12) { const a = pull.tr[0], b = pull.tr[pull.tr.length - 1]; const i = pull.tr.findLastIndex((q, i, A) => i && q[2] > A[i - 1][2]); const s = pull.tr[Math.max(0, i)] || a, dt = Math.max(16, b[0] - s[0]), sp = Math.hypot(b[1] - s[1], b[2] - s[2]) / dt; const pw = clamp(pull.low * clamp(.45 + sp * .42, .4, 1.25), .04, 1); const slice = clamp(Math.atan2(b[1] - s[1], s[2] - b[2]) * .35, -.22, .22); this.yaw -= slice; pullEnd(false); this.shoot(pw); } }
@@ -69,7 +69,7 @@ export class Game {
     this.pad.addEventListener('pointermove', e => { if (pull?.id === e.pointerId) pullMove(e); }); this.pad.addEventListener('pointerup', e => { if (pull?.id === e.pointerId) pullEnd(true); }); this.pad.addEventListener('pointercancel', e => { if (pull?.id === e.pointerId) pullEnd(false); });
     const cv = this.canvas;
     cv.addEventListener('pointerdown', e => {
-      if (this.mode === 'intro') { if (this.it > .5) this.skipIntro(); return; } if (this.act()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.pointerType === 'mouse' && e.button) return; if (this.mode === 'intro') { if (this.it > .5) this.skipIntro(); return; } if (this.act()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.mode === 'aim' && !pull && pts.size === 1) { const s = new V3(this.sim.x, this.sim.y, this.sim.z).project(this.cam), x = (s.x + 1) / 2 * innerWidth, y = (1 - s.y) / 2 * innerHeight; if (Math.hypot(e.clientX - x, e.clientY - y) < 44) pullStart(e); }
     });
     cv.addEventListener('pointermove', e => {

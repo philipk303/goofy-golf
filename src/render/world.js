@@ -35,7 +35,7 @@ export class World {
     this.posts = lv.posts.map(p => { if (!p.make) return null; const g = k.g(p.make(k)); g.position.set(p.x, p.y, p.z); g.rotation.y = Math.PI; g.userData.live = true; k.root.add(g); if (p.id && !k.anchors[p.id]) k.who(p.id, g, 2); return { g, p, v: null }; });
     this.movers = lv.movers.map(m => { if (!m.make) return null; const g = k.g(m.make(k)); g.userData.live = true; k.root.add(g); if (m.id && !k.anchors[m.id]) k.who(m.id, g, 2); return { m, g }; });
     this.picks = lv.pickups.map(p => { const g = k.g(p.make ? p.make(k) : p.fx === 'bubble' ? null : this.potion(p.fx)); g.userData.live = true; k.root.add(g); if (!k.anchors[p.id]) k.who(p.id, g, 1.5); return g; });
-    lv.def.decor?.(k); course.env(k, lv); k.bake();
+    lv.def.decor?.(k); course.env(k, lv); if (c.id === 'park' || c.id === 'sea') this.clouds(k); k.bake();
     this.bubble = null; this.last = 0;
     let R = 0; for (const L of lv.layers) for (const e of L.edges) for (const p of e.pts) R = Math.max(R, Math.hypot(p[0], p[1])); this.reach = R;
   }
@@ -127,6 +127,13 @@ export class World {
   stars(n) {
     const p = []; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, h = Math.random() * 1.6 - .5, r = 70; p.push(Math.cos(a) * r, h * 45, 12 + Math.sin(a) * r); if (h < 0 && this.course.id !== 'space') p[p.length - 2] *= -1; }
     const g = this.k.own3(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff7d6', size: 2.6, sizeAttenuation: false, fog: false })); o.userData.live = true; this.k.root.add(o);
+  }
+  /** Puffy clouds near the horizon, for the sunny courses. */
+  clouds(k) {
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.39996, r = 52 + (i * 17 % 13), y = 4.5 + (i * 7 % 9) * .6, s = 1.5 + (i * 5 % 7) * .22, x = Math.sin(a) * r, z = 12 + Math.cos(a) * r, tx = Math.cos(a), tz = -Math.sin(a);
+      for (const [d, h, q] of [[-2.3, 0, .8], [-1, .55, 1.25], [.5, .8, 1.5], [1.9, .3, 1.05], [3, -.05, .65]]) { const b = k.ball(q * s, { c: '#ffffff', flat: true }, 1.15, .8, 1); b.castShadow = b.receiveShadow = false; k.add(b, x + tx * d * s, y + h * s, z + tz * d * s); }
+    }
   }
   /** Speech bubble above a character. */
   say(id, text) {

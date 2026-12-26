@@ -46,6 +46,6 @@
 <main id="ui"><div class="loading"><h1 class="logo" aria-label="Goofy Golf"><span class="w">G<i class="eye"></i><i class="eye"></i>fy</span><br><span class="lf">Golf</span></h1><p>Inflating the whale…</p><noscript>This game needs JavaScript. Please turn it on and reload.</noscript></div></main>
 <div id="toast" role="status"></div>
 <div id="signal" role="status" hidden>Lost the signal. Reconnecting…</div>
-<script type="module" src="/build/main.js"></script>
+<script type="module" src="/build/main.js" onerror="document.querySelector('.loading p').textContent='The golf course did not arrive. Check your connection, then reload.'"></script>
 </body>
 </html>
