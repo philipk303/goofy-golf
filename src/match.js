@@ -7,6 +7,9 @@ export class Match {
     this.players = players.map(p => ({ id: p.id, name: p.name, skin: p.skin, scores: [], strokes: 0, done: false, pos: null, left: false }));
     this.startHole(0);
   }
+  /** Carry on from what save() returned (a reload, or coming back later). */
+  static restore(saved, { away } = {}) { return Object.assign(Object.create(Match.prototype), structuredClone(saved), { away }); }
+  save() { const { away, ...rest } = this; return rest; }
   get(id) { return this.players.find(p => p.id === id); }
   startHole(i) {
     this.hole = i; this.phase = 'play'; for (const p of this.players) { p.strokes = 0; p.done = p.left; p.pos = null; if (p.left) p.scores[i] = LIMIT; }

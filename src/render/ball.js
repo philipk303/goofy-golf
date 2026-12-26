@@ -35,11 +35,11 @@ const tex = {};
 function ballTex(id) { if (tex[id]) return tex[id]; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), S = skinById(id); g.fillStyle = S.c; g.fillRect(0, 0, 512, 256); if (id === 'melon') { g.fillStyle = '#3fae5a'; g.fillRect(0, 205, 512, 51); g.fillStyle = '#d8ffc9'; g.fillRect(0, 196, 512, 10); } for (const x of [0, 256, 512]) drawFace(g, id, x, 128, 76, false); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return tex[id] = t; }
 export class BallView {
   constructor(id, R) {
-    this.R = R * 1.12; this.o = new THREE.Group(); this.m = new THREE.Mesh(new THREE.SphereGeometry(this.R, 28, 20), new THREE.MeshStandardMaterial({ map: ballTex(id), roughness: .28 })); this.m.castShadow = true; this.o.add(this.m); this.prev = new THREE.Vector3(); this.id = id; this.sink = 0;
+    this.R = R * 1.12; this.o = new THREE.Group(); this.m = new THREE.Mesh(new THREE.SphereGeometry(this.R, 28, 20), new THREE.MeshStandardMaterial({ map: ballTex(id), emissiveMap: ballTex(id), emissive: '#ffffff', emissiveIntensity: .3, roughness: .28 })); this.m.castShadow = true; this.o.add(this.m); this.prev = new THREE.Vector3(); this.id = id; this.sink = 0;
     this.fxG = {}; this.fx = null; this.size = 1; this.trail = []; const c = new THREE.Color(skinById(id).c); if (id === 'penguin') c.set('#8fb0ff'); for (let i = 0; i < 14; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(this.R * .7, 8, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .4 * (1 - i / 14), depthWrite: false })); d.visible = false; this.trail.push(d); } this.hist = [];
   }
   setFx(fx, color) {
-    fx ||= null; if (fx === this.fx && (!color || color === this.fxC)) return; this.fx = fx; this.fxC = color; for (const g of Object.values(this.fxG)) g.visible = false; this.m.material.emissive.set(fx === 'fire' ? '#ff4a00' : fx === 'frost' ? '#3f9fd8' : '#000000'); this.m.material.emissiveIntensity = .45; this.m.material.roughness = fx === 'slick' ? .03 : .28;
+    fx ||= null; if (fx === this.fx && (!color || color === this.fxC)) return; this.fx = fx; this.fxC = color; for (const g of Object.values(this.fxG)) g.visible = false; this.m.material.emissive.set(fx === 'fire' ? '#ff4a00' : fx === 'frost' ? '#6fc8ff' : '#ffffff'); this.m.material.emissiveIntensity = fx === 'fire' ? .9 : fx === 'frost' ? .6 : .3; this.m.material.roughness = fx === 'slick' ? .03 : .28;
     if (!fx || fx === 'tiny') return; const g = this.fxG[fx] ||= this.aura(fx); g.visible = true; if (fx === 'sticky' && color) g.children.forEach(m => m.material.color.set(color));
   }
   aura(fx) {

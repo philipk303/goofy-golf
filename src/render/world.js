@@ -76,7 +76,8 @@ export class World {
     }
     for (const [arr, c, gl] of [[rp, L.railc || d.rail, d.railGlow], [sp, L.side || d.side, 0]]) if (arr.length) {
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); q.computeVertexNormals(); k.own.push(q);
-      const mt = mat({ c, side2: 1, ...(gl ? { glow: gl } : {}) }), w = new THREE.Mesh(q, mt); w.castShadow = arr === rp; w.receiveShadow = true; g.add(w);
+      const mt = mat({ c, side2: 1, ...(gl ? { glow: gl } : {}) }), w = new THREE.Mesh(q, mt); w.castShadow = arr === rp; w.receiveShadow = arr === sp; // shadows on the thin rails only show up as speckles
+      g.add(w);
     }
     if (L.tilt) { const p = hold; p.position.set(L.tilt.x, 0, L.tilt.z); g.position.set(-L.tilt.x, 0, -L.tilt.z); p.add(g); k.root.add(p); k.live(p, t => { const s = L.tilt.fn(t); p.rotation.z = Math.atan(s[0]); p.rotation.x = -Math.atan(s[1]); }); }
     else if (L.move) { const p = hold; p.add(g); k.root.add(p); k.live(p, t => { const o = L.move(t); p.position.set(...o); }); }
@@ -129,7 +130,7 @@ export class World {
   }
   /** Speech bubble above a character. */
   say(id, text) {
-    const a = this.k.anchors[id]; if (!text || !a) return false; this.bubble?.removeFromParent();
+    const a = this.k.anchors[id]; if (!text || !a) return false; text = this.words?.(text) ?? text; this.bubble?.removeFromParent();
     const cv = document.createElement('canvas'), g = cv.getContext('2d'), f = '700 44px Nunito, sans-serif'; g.font = f; const words = text.split(' '), lines = ['']; for (const w of words) { const l = lines[lines.length - 1]; if (g.measureText(l + ' ' + w).width > 380 && l) lines.push(w); else lines[lines.length - 1] = l ? l + ' ' + w : w; }
     const W = Math.max(...lines.map(l => g.measureText(l).width)) + 60, H = lines.length * 52 + 44; cv.width = W; cv.height = H + 34; g.font = f; g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(3, 3, W - 6, H - 6, 34); g.fill(); g.beginPath(); g.moveTo(W / 2 - 22, H - 8); g.lineTo(W / 2, H + 30); g.lineTo(W / 2 + 22, H - 8); g.fill(); g.fillStyle = '#2d2350'; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, W / 2, 48 + i * 52));
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false })); s.renderOrder = 20; s.userData = { w: W / 150, h: (H + 34) / 150, age: 0, a }; s.center.set(.5, 0); this.scene.add(s); this.bubble = s; this.k.pulse(a.o, 1.12); return true;

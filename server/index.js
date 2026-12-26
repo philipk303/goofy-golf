@@ -18,7 +18,7 @@ export async function createApp(opts = {}) {
       if (url.pathname === '/api/round' && req.method === 'POST') { if (limited(ipOf(req))) return json(res, 429, { error: 'Slow down, speedy!' }); const b = await body(req); if (!Object.hasOwn(META, b.course)) return json(res, 400, { error: 'Unknown course' }); const id = crypto.randomUUID(); if (rounds.size > 20000) rounds.clear(); rounds.set(id, { course: b.course, at: Date.now(), n: 0 }); return json(res, 200, { id }); }
       if (url.pathname === '/api/scores' && req.method === 'POST') {
         if (limited(ipOf(req))) return json(res, 429, { error: 'Slow down, speedy!' }); const b = await body(req), r = rounds.get(b.round), par = r && META[r.course];
-        if (!r || r.n >= 4 || Date.now() - r.at < minMs) return json(res, 400, { error: 'That round is not on our books.' });
+        if (!r || r.n >= 6 || Date.now() - r.at < minMs) return json(res, 400, { error: 'That round is not on our books.' });
         if (!Array.isArray(b.holes) || b.holes.length !== par.length || !b.holes.every(h => Number.isInteger(h) && h >= 1 && h <= LIMIT)) return json(res, 400, { error: 'That scorecard looks smudged.' });
         const pid = String(b.pid || '').replace(/[^\w:-]/g, '').slice(0, 60); if (!pid) return json(res, 400, { error: 'Missing player' });
         r.n++; const rank = await store.add({ pid, course: r.course, name: cleanName(b.name), skin: /^[a-z]{2,12}$/.test(b.skin) ? b.skin : 'chick', strokes: b.holes.reduce((a, c) => a + c, 0), holes: b.holes }); return json(res, 200, { rank });

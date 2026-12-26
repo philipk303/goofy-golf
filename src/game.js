@@ -15,18 +15,18 @@ export class Game {
     this.canvas = canvas; this.pad = pad; this.h = hooks; this.mode = 'none'; this.balls = new Map(); this.players = []; this.style = 'pull'; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 1;
     this.pr = Math.min(devicePixelRatio || 1, 2); this.cam = new THREE.PerspectiveCamera(55, 1, .1, 220); this.look = new V3(); this.yaw = 0; this.pitch = .52; this.zoom = 1; this.power = 0; this.slow = 0;
-    this.dots = Array.from({ length: 16 }, (_, i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(.085 * (1 - i * .025), 10, 8), mat({ c: '#ffffff', flat: true, op: .95 })); d.renderOrder = 5; const o = new THREE.Mesh(d.geometry, OUT); o.scale.setScalar(1.45); d.add(o); return d; });
+    this.dots = Array.from({ length: 16 }, (_, i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(.082 * (1 - i * .035), 10, 8), mat({ c: '#ffffff', flat: true, op: .95 })); d.renderOrder = 5; const o = new THREE.Mesh(d.geometry, OUT); o.scale.setScalar(1.32); d.add(o); return d; });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(.34, .43, 32), new THREE.MeshBasicMaterial({ color: '#ff3f8e', transparent: true, opacity: .9, depthWrite: false, side: 2 })); this.ring.rotation.x = -Math.PI / 2;
     this.bits = []; this.input(); this.resize(); addEventListener('resize', () => this.resize()); this.last = performance.now();
-    const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - this.last) / 1000); this.last = now; if (this.world && !document.hidden) { this.adapt(dt); this.frame(dt); } }; requestAnimationFrame(loop);
+    const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - this.last) / 1000); this.last = now; if (this.world && !document.hidden) { this.adapt(dt); this.frame(this.frozen ? 0 : dt); } }; requestAnimationFrame(loop);
     // keep simulating my own shot if the tab is hidden, so friends are not left waiting
-    setInterval(() => { if (document.hidden && this.mode === 'shot') { for (let i = 0; i < 60; i++) this.advance(1 / 60); } }, 1000);
+    setInterval(() => { if (document.hidden && !this.frozen && this.mode === 'shot') { for (let i = 0; i < 60; i++) this.advance(1 / 60); } }, 1000);
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 64 : 50; this.cam.updateProjectionMatrix(); }
   adapt(dt) { this.slow += dt > .03 ? 1 : -1; this.slow = clamp(this.slow, 0, 90); if (this.slow >= 90) { this.slow = 0; if (this.pr > 1) { this.pr = Math.max(1, this.pr - .35); this.resize(); } else if (this.r.shadowMap.enabled && this.world) { this.r.shadowMap.enabled = false; this.world.sun.castShadow = false; } else if (this.pr > .7) { this.pr = .7; this.resize(); } } }
   load(course, idx, players) {
     this.world?.dispose(); for (const b of this.balls.values()) b.remove(); this.balls.clear(); this.bits = [];
-    this.lv = compile(course.holes[idx]); this.sim = new Sim(this.lv); this.ghost = new Sim(this.lv); this.ghost.quiet = true; this.world = new World(course, this.lv); if (!this.r.shadowMap.enabled) this.world.sun.castShadow = false;
+    this.lv = compile(course.holes[idx]); this.sim = new Sim(this.lv); this.ghost = new Sim(this.lv); this.ghost.quiet = true; this.world = new World(course, this.lv); this.world.words = this.h.words; if (!this.r.shadowMap.enabled) this.world.sun.castShadow = false;
     this.world.scene.add(this.ring, ...this.dots); this.dots.forEach(d => d.visible = false); this.ring.visible = false; this.players = players || []; for (const p of this.players) { const b = new BallView(p.skin, BALL_R); b.addTo(this.world.scene); b.o.visible = false; this.balls.set(p.id, b); }
     this.frames = null; this.pending = null; this.active = null; this.over = false; this.yaw = 0; this.after = null;
     this.world.update(0, .016, this.sim, null);
@@ -48,6 +48,8 @@ export class Game {
   setKnob(id, v) { const k = this.lv.knobs, old = k[id]; if (this.mode !== 'aim' || old === v) return false; k[id] = v; if (!this.sim.ground()) { k[id] = old; return null; } this.aimT = 0; sfx('squeak'); return true; }
   act() { if (this.mode === 'shot' && this.sim.act()) { sfx('click'); return true; } return false; }
   fxColor() { const s = this.sim; let c, d = 1e9; for (const z of this.lv.zones) if (z.fx === s.fx && z.look) for (const p of z.shapes[0]) { const q = Math.hypot(p[0] - s.x, p[1] - s.z); if (q < d) { d = q; c = z.look; } } return c; }
+  /** A menu covers the game: ignore input, drop a half-made putt, and (offline) stop the clock. */
+  pause(on, freeze) { this.blocked = on; this.frozen = on && !!freeze; if (on) { this.drop?.(); this.keys = {}; if (this.mode === 'aim' && this.power) { this.power = 0; this.h.power(0); } } }
   idle() { this.mode = 'idle'; this.pad.classList.remove('on'); this.dots.forEach(d => d.visible = false); this.ring.visible = false; }
 
   // ---------- input ----------
@@ -62,12 +64,12 @@ export class Game {
       else { this.power = clamp((Math.hypot(Math.max(0, dy), dx * .35) - 8) / range, 0, 1); this.yaw = pull.yaw + clamp(dx, -120, 120) * .0035; }
       this.h.power(this.power);
     };
-    const pullEnd = fire => { if (!pull) return; pull = null; this.pad.classList.remove('grab'); this.pad.firstElementChild.style.transform = ''; const p = this.power; if (fire && this.style === 'pull' && p > .04) this.shoot(p); else if (this.mode === 'aim') { this.power = 0; this.h.power(0); } };
-    this.pad.addEventListener('pointerdown', e => { if (this.mode !== 'aim' || pull) return; e.preventDefault(); this.pad.setPointerCapture(e.pointerId); pullStart(e); });
+    const pullEnd = fire => { if (!pull) return; pull = null; this.pad.classList.remove('grab'); this.pad.firstElementChild.style.transform = ''; const p = this.power; if (fire && this.style === 'pull' && p > .04) this.shoot(p); else if (this.mode === 'aim') { this.power = 0; this.h.power(0); } }; this.drop = () => pullEnd(false); addEventListener('blur', this.drop);
+    this.pad.addEventListener('pointerdown', e => { if (this.mode !== 'aim' || this.blocked || pull || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); this.pad.setPointerCapture(e.pointerId); pullStart(e); });
     this.pad.addEventListener('pointermove', e => { if (pull?.id === e.pointerId) pullMove(e); }); this.pad.addEventListener('pointerup', e => { if (pull?.id === e.pointerId) pullEnd(true); }); this.pad.addEventListener('pointercancel', e => { if (pull?.id === e.pointerId) pullEnd(false); });
     const cv = this.canvas;
     cv.addEventListener('pointerdown', e => {
-      if (this.mode === 'intro') return this.skipIntro(); if (this.act()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (this.mode === 'intro') { if (this.it > .5) this.skipIntro(); return; } if (this.act()) return; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.mode === 'aim' && !pull && pts.size === 1) { const s = new V3(this.sim.x, this.sim.y, this.sim.z).project(this.cam), x = (s.x + 1) / 2 * innerWidth, y = (1 - s.y) / 2 * innerHeight; if (Math.hypot(e.clientX - x, e.clientY - y) < 44) pullStart(e); }
     });
     cv.addEventListener('pointermove', e => {
@@ -86,12 +88,12 @@ export class Game {
       if (k === 'escape' && this.keys.putt) { this.keys.putt = false; this.power = 0; this.h.power(0); return; }
       if (this.h.key?.(k, e)) { e.preventDefault(); return; } if (e.target.tagName === 'BUTTON' && !e.target.closest('#hud')) return;
       if (k === ' ' || k === 'enter') { if (this.mode === 'intro') { e.preventDefault(); this.skipIntro(); return; } if (this.mode === 'shot') { e.preventDefault(); if (!e.repeat) this.act(); return; } }
-      const h = HOLD[k]; if (h && this.mode === 'aim') { e.preventDefault(); if (h === 'putt' && !this.keys.putt) { if (e.repeat) return; this.charge = 0; } this.keys[h] = true; }
+      const h = HOLD[k]; if (h && this.mode === 'aim' && !this.blocked) { e.preventDefault(); if (h === 'putt' && !this.keys.putt) { if (e.repeat) return; this.charge = 0; } this.keys[h] = true; }
     });
     addEventListener('keyup', e => { const h = HOLD[e.key.toLowerCase()]; this.keys.fine = e.shiftKey; if (h === 'putt' && this.keys.putt && this.mode === 'aim') { const p = this.power; this.keys.putt = false; if (p > .04) this.shoot(p); else { this.power = 0; this.h.power(0); } } if (h) this.keys[h] = false; }); addEventListener('blur', () => { if (this.keys.putt) { this.power = 0; this.h.power(0); } this.keys = {}; });
   }
   shoot(p) {
-    if (this.mode !== 'aim' || p < .02) return; this.mode = 'shot'; this.over = false; this.pad.classList.remove('on'); this.power = 0; this.h.power(0); this.acc = 0; this.out = []; this.outEv = []; this.sent = 0; this.ended = 0; this.sim.events = [];
+    if (this.mode !== 'aim' || this.blocked || p < .02) return; this.mode = 'shot'; this.over = false; this.pad.classList.remove('on'); this.power = 0; this.h.power(0); this.acc = 0; this.out = []; this.outEv = []; this.sent = 0; this.ended = 0; this.sim.events = [];
     this.sim.shoot(Math.sin(this.yaw), Math.cos(this.yaw), powerToSpeed(p)); this.h.shot?.();
   }
   // ---------- running a shot ----------
@@ -152,16 +154,22 @@ export class Game {
   aimDots() {
     const on = (this.mode === 'aim' || (this.mode === 'watch' && !this.frames)), D = this.dots; if (!on) { for (const d of D) d.visible = false; return; }
     const g = this.ghost, s = this.sim, p = Math.max(.3, this.power); if (this.power > .03) { g.t = s.t; const far = this.lv.knobDefs.length > 0; g.load({ x: s.x, y: s.y, z: s.z, plat: -1, fx: s.fx }); g.shoot(Math.sin(this.yaw), Math.cos(this.yaw), powerToSpeed(p)); let n = 0; for (let i = 0; i < (far ? 288 : 100) && !g.done && (far || !g.ride); i++) { g.step(); if (i % (far ? 18 : 6) === 5 && n < D.length) { D[n].position.set(g.x, g.y, g.z); D[n++].visible = true; } } for (; n < D.length; n++) D[n].visible = false; }
-    else D.forEach((d, i) => { d.visible = i < 8; const q = .55 + i * .34 + (s.t * .6 % .34), x = s.x + Math.sin(this.yaw) * q, z = s.z + Math.cos(this.yaw) * q; const gr = this.lv.yOf(x, z, s.y + .6); d.position.set(x, gr > -50 ? gr + .14 : s.y, z); });
+    else D.forEach((d, i) => { d.visible = i < 6; const q = .7 + i * .5 + (s.t * .6 % .5), x = s.x + Math.sin(this.yaw) * q, z = s.z + Math.cos(this.yaw) * q; const gr = this.lv.yOf(x, z, s.y + .6); d.position.set(x, gr > -50 ? gr + .14 : s.y, z); });
   }
   camera(dt, v, moving) {
     const c = this.cam, tall = innerWidth < innerHeight, k = 1 - Math.exp(-dt * 6);
     if (this.mode === 'attract') { this.at += dt; const a = this.at * .11 + 3.5, x = (this.lv.tee.x + this.lv.cup.x) / 2, z = (this.lv.tee.z + this.lv.cup.z) / 2 + 1, R = 11 + Math.abs(this.lv.cup.z) * .22 + (tall ? 5 : 0); c.position.set(x + Math.sin(a) * R, 7.5 + (tall ? 3 : 0), z + Math.cos(a) * R); this.look.set(x, tall ? -2.5 : .4, z); c.lookAt(this.look); if (!tall) { c.setViewOffset(innerWidth, innerHeight, -innerWidth * .16, 0, innerWidth, innerHeight); } return; }
-    if (c.view) c.clearViewOffset();
+    if (this.mode !== 'intro') this.raise(dt); else { this.up = 0; if (c.view) c.clearViewOffset(); }
     if (this.mode === 'intro') { this.it += dt; const u = ease(clamp(this.it / this.iDur, 0, 1)), p = this.a.clone().lerp(this.b, u), o = (1 - u) * 5; c.position.set(p.x + Math.sin(u * 3) * 4 * (1 - u), p.y + 3.6 + o * .7 + Math.sin(u * Math.PI) * 4, p.z - 6 - o * .6); this.look.set(p.x, p.y + .5, p.z + u * 2.5); c.lookAt(this.look); if (this.it >= this.iDur) { this.mode = 'idle'; this.iDone?.(); } return; }
     if (this.over) { let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (const L of this.lv.layers) { a = Math.min(a, L.bbox[0]); d = Math.min(d, L.bbox[1]); b = Math.max(b, L.bbox[2]); e = Math.max(e, L.bbox[3]); } const x = (a + b) / 2, z = (d + e) / 2, H = Math.max((e - d) * (tall ? .95 : 1.15), (b - a) * (tall ? 1.9 : 1)) + 5; c.position.lerp(new V3(x, H, z - H * .42), k); this.look.lerp(new V3(x, 0, z), k); c.lookAt(this.look); return; }
     if (this.mode === 'shot' && moving) { const sp = Math.hypot(this.sim.vx, this.sim.vz); if (this.sim.ride) { if (this.lv.rides[this.sim.ride.i].act) return this.follow(v, k); const d = this.world.state.dir; if (Math.hypot(d.x, d.z) > .4) this.yaw += angDiff(Math.atan2(d.x, d.z), this.yaw) * dt * 1.1; } else if (sp > 2.5) this.yaw += clamp(angDiff(Math.atan2(this.sim.vx, this.sim.vz), this.yaw), -1, 1) * dt * .5; }
     this.follow(v, k, dt);
+  }
+  /** Shift the picture up so the controls at the bottom never cover the ball (or, on the map, the tee). */
+  raise(dt) {
+    const c = this.cam, h = innerHeight; if (!(this.n = ((this.n || 0) + 1) % 8) || this.dock === undefined) this.dock = this.h.floor?.() ?? h;
+    let want = 0; if (this.over) want = (h - this.dock) * .42; else if (this.mode === 'aim') { c.clearViewOffset(); this.p ||= new V3(); const y = (1 - this.p.set(this.sim.x, this.sim.y, this.sim.z).project(c).y) / 2 * h; if (Number.isFinite(y)) want = clamp(y + Math.min(56, h * .075) - this.dock, 0, h * .24); }
+    this.up = (this.up || 0) + (want - (this.up || 0)) * (1 - Math.exp(-dt * 5)); if (this.up > .5) c.setViewOffset(innerWidth, h, 0, this.up, innerWidth, h); else if (c.view) c.clearViewOffset();
   }
   follow(v, k, dt = .016) {
     const c = this.cam, tall = innerWidth < innerHeight; const far = v.fx === 'bubble' ? 1.35 : v.ride ? 1.45 : 1, D = (tall ? 7.6 : 6.6) * this.zoom * far, h = Math.sin(this.pitch) * D, r = Math.cos(this.pitch) * D, y = Math.max(v.y, this.lv.killY + 1.8);

@@ -13,27 +13,39 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="/build/fonts/lilita.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/build/style.css">
 </head>
 <body>
 <canvas id="view" aria-label="Mini golf course"></canvas>
 <div id="hud" hidden>
-  <div id="hole"><b></b><span></span></div>
-  <div id="strip"></div>
-  <div id="tools"><button id="bOver" aria-label="See the whole hole">Map<kbd>M</kbd></button><button id="bEmote" aria-label="Send a reaction">Hi!</button><button id="bMenu" aria-label="Pause menu">Menu<kbd>Esc</kbd></button></div>
-  <button id="hint" hidden>Hint<kbd>H</kbd></button>
+  <div id="tl">
+    <div id="hole"><b></b><span></span></div>
+    <div id="strip"></div>
+    <div id="fx" role="status"></div>
+  </div>
+  <div id="tools">
+    <button id="bOver" aria-label="See the whole hole" aria-pressed="false"></button>
+    <button id="hint" aria-label="Hint" hidden></button>
+    <button id="bEmote" aria-label="Send a reaction" aria-expanded="false" hidden></button>
+    <button id="bMenu" aria-label="Menu"></button>
+  </div>
   <div id="emotes" hidden></div>
-  <div id="fx" role="status"></div>
-  <div id="knobs"></div>
   <div id="keys"></div>
-  <button id="act" class="btn pink" hidden></button>
-  <div id="tip" role="status"></div>
-  <div id="meter" aria-hidden="true"><i></i></div>
-  <div id="pad" aria-label="Pull back and let go to putt"><div id="knob"></div></div>
+  <div id="dock">
+    <div id="tip" role="status"></div>
+    <div id="knobs"></div>
+    <div id="putt">
+      <div id="pad" aria-label="Pull back and let go to putt"><div id="knob"></div></div>
+      <div id="meter" aria-hidden="true"><i></i></div>
+      <button id="act" class="btn pink" hidden></button>
+    </div>
+  </div>
 </div>
 <div id="pop" aria-live="polite"></div>
+<main id="ui"><div class="loading"><h1 class="logo" aria-label="Goofy Golf"><span class="w">G<i class="eye"></i><i class="eye"></i>fy</span><br><span class="lf">Golf</span></h1><p>Inflating the whale…</p><noscript>This game needs JavaScript. Please turn it on and reload.</noscript></div></main>
 <div id="toast" role="status"></div>
-<main id="ui"><div class="loading"><h1 class="logo">Goofy<br>Golf</h1><p>Inflating the whale…</p></div></main>
+<div id="signal" role="status" hidden>Lost the signal. Reconnecting…</div>
 <script type="module" src="/build/main.js"></script>
 </body>
 </html>
