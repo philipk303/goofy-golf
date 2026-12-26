@@ -227,7 +227,7 @@ function help(done) {
 }
 function leaving(stay) {
   const on = S?.kind === 'net', two = on && S.players.length > 1;
-  screen('leave', panel(on ? 'Leave this game?' : 'Stop here?', `<p class="note">${on ? (two ? 'Your friends will keep playing without you, and you cannot come back to this round.' : 'This round will be lost.') : 'We will keep your place. Press Keep playing on the title screen to carry on.'}</p>`, `<button class="btn pink" id="go">${on ? 'Leave game' : 'Save and quit'}</button><button class="btn plain" id="stay">Stay</button>`)); click('#go', quit); click('#stay,#x', stay);
+  screen('leave', panel(on ? 'Leave this game?' : 'Stop here?', `<p class="note">${on ? (two ? 'Your friends will keep playing without you, and you cannot come back to this round.' : 'This round will be lost.') : 'We will keep your place. Press Keep playing on the title screen to carry on.'}</p>`, on ? '<button class="btn pink" id="stay">Stay</button><button class="btn plain" id="go">Leave game</button>' : '<button class="btn pink" id="go">Save and quit</button><button class="btn plain" id="stay">Stay</button>')); click('#go', quit); click('#stay,#x', stay);
 }
 function quit() { net?.close(); net = null; room = null; signal(false); clearTimeout(game.after); store.set('seat', null); url(''); game.idle(); home(); }
 
