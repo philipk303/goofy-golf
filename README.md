@@ -11,6 +11,8 @@ A silly 3D mini golf game for phones, tablets and computers: 6 themed courses, 3
 | Space Oddballs | a UFO cow ride, planet pinball, a black hole, low-gravity frog leaps, a disco, a loop and a rocket |
 | Monster Pajama Party | a snoring monster's breath, a playable piano, a sock-eating washer, ghost bowling, Frankenkitty, a toy train |
 
+**Ways to play:** solo, online with friends (up to 6), or on the same device (2 to 6). Same-device games use golf order: everyone tees off, then the ball farthest from the hole plays next, and the best score on a hole tees off first on the next.
+
 ## Run it
 
 ```bash

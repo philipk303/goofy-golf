@@ -25,7 +25,7 @@ const game = window.__game = new Game($('#view'), $('#pad'), {
   end(res) { if (S?.kind === 'local') { S.match.shot(S.match.turn, res); apply(S.match.state()); } else if (net) { lastEnd = { t: 'end', n: shown.turnNo, ...res }; net.send(lastEnd); } },
   aim: m => { if (S?.kind === 'net' && multi()) net.send({ t: 'aim', ...m }); }, frames: f => { if (S?.kind === 'net') { for (let i = 0; i < f.length; i += 30) net.send({ t: 'fr', f: f.slice(i, i + 30) }); } }
 });
-let shots = 0, lastEnd = null; game.style = prefs.style; const multi = () => S?.players.length > 1; const cur = () => S?.state?.players.find(p => p.id === S.state.turn);
+let lastTurn = null, shots = 0, lastEnd = null; game.style = prefs.style; const multi = () => S?.players.length > 1; const cur = () => S?.state?.players.find(p => p.id === S.state.turn);
 addEventListener('pointerdown', unlock, { capture: true }); addEventListener('keydown', unlock, { capture: true }); addEventListener('pointerup', unlock, { capture: true });
 
 // ---------- contraption controls ----------
@@ -57,7 +57,7 @@ function home() {
   S = null; hud.hidden = true; game.idle(); music(null); if (game.mode !== 'attract') attract(); document.title = 'Goofy Golf';
   screen(`<div class="home"><h1 class="logo">Goofy<br><span>Golf</span></h1><div class="menu">
     <button class="me" id="who"><img src="${avatar(me.skin)}" alt=""><div><b>${esc(me.name)}</b><span>${esc(skinById(me.skin).name)} is your ball</span></div><em>Change</em></button>
-    <button class="btn pink" id="solo">Play</button>${OFFLINE ? '' : '<button class="btn" id="online">Play online with friends</button>'}<button class="btn sea" id="pass">Pass the phone</button>
+    <button class="btn pink" id="solo">Play</button>${OFFLINE ? '' : '<button class="btn" id="online">Play online with friends</button>'}<button class="btn sea" id="pass">Same device, 2 to 6 players</button>
     <div class="row"><button class="btn plain small" id="board">High scores</button><button class="btn plain small" id="how">Settings &amp; help</button></div></div></div>`, false);
   click('#who', () => profile(home)); click('#solo', () => courses(c => startLocal(c, [me]))); click('#pass', passPlay); click('#online', () => online()); click('#board', () => board()); click('#how', () => settings(home));
 }
@@ -69,7 +69,7 @@ const cards = on => `<div class="cards">${COURSES.map(c => `<button class="card 
 function courses(fn, title = 'Pick a course') { screen(`<div class="panel wide">${head(title)}${cards()}</div>`); click('.card', b => fn(courseById(b.dataset.c))); click('#x', home); }
 function passPlay() {
   const list = store.get('gang', null) || [{ name: me.name, skin: me.skin }, { name: sillyName(), skin: SKINS.find(s => s.id !== me.skin).id }]; list[0] = { ...me };
-  const draw = () => { screen(`<div class="panel">${head('Who is playing?')}<p class="note">Take turns on this device. Pass it when your ball stops.</p><div class="golfers">${list.map((p, i) => `<div><img src="${avatar(p.skin)}" alt="">${esc(p.name)}<span><button class="btn plain small" data-e="${i}">Edit</button> ${list.length > 2 && i ? `<button class="btn plain small" data-r="${i}" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</span></div>`).join('')}</div><div class="actions">${list.length < 4 ? '<button class="btn plain" id="add">Add golfer</button>' : ''}<button class="btn pink" id="go">Pick a course</button></div></div>`);
+  const draw = () => { screen(`<div class="panel">${head('Who is playing?')}<p class="note">Share one phone, tablet or computer. Everyone tees off, then the ball farthest from the hole plays next. The best score on a hole tees off first on the next one.</p><div class="golfers">${list.map((p, i) => `<div><img src="${avatar(p.skin)}" alt="">${esc(p.name)}<span><button class="btn plain small" data-e="${i}">Edit</button> ${list.length > 2 && i ? `<button class="btn plain small" data-r="${i}" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</span></div>`).join('')}</div><div class="actions">${list.length < 6 ? '<button class="btn plain" id="add">Add golfer</button>' : ''}<button class="btn pink" id="go">Pick a course</button></div></div>`);
     click('[data-e]', b => { const p = list[+b.dataset.e]; screen(`<div class="panel">${head('Golfer ' + (+b.dataset.e + 1))}${editor(p)}<div class="actions"><button class="btn pink" id="ok">Done</button></div></div>`); wireEditor(p); click('#ok,#x', () => { store.set('gang', list); draw(); }); }); click('[data-r]', b => { list.splice(+b.dataset.r, 1); draw(); }); click('#add', () => { list.push({ name: sillyName(), skin: (SKINS.find(s => !list.some(p => p.skin === s.id)) || SKINS[0]).id }); draw(); });
     click('#go', () => { store.set('gang', list); courses(c => startLocal(c, list)); }); click('#x', home); }; draw();
 }
@@ -116,7 +116,7 @@ function lobby() {
 }
 
 // ---------- playing ----------
-function startLocal(course, list) { const ps = list.map((p, i) => ({ id: 'p' + i, name: p.name, skin: p.skin, pid: i ? me.pid + ':' + p.name.toLowerCase().replace(/[^a-z0-9]/g, '-') : me.pid })); begin('local', course, ps, ps.map(p => p.id)); S.match = new Match(course.id, course.holes.map(h => h.par), ps); getRound(); apply(S.match.state()); }
+function startLocal(course, list) { const ps = list.map((p, i) => ({ id: 'p' + i, name: p.name, skin: p.skin, pid: i ? me.pid + ':' + p.name.toLowerCase().replace(/[^a-z0-9]/g, '-') : me.pid })); begin('local', course, ps, ps.map(p => p.id)); S.match = new Match(course.id, course.holes.map(h => h.par), ps, ps.length > 1 ? { away: p => game.toCup(p) } : {}); getRound(); apply(S.match.state()); }
 function begin(kind, course, players, mine) { S = { kind, course, players, mine }; shown = { hole: -1, turnNo: -1, phase: '' }; lastEnd = null; unlock(); music(course.music); }
 async function getRound() { if (OFFLINE || !S || S.round || S.kind !== 'local') return; const s = S; try { const r = await fetch('/api/round', { method: 'POST', body: JSON.stringify({ course: s.course.id }) }); if (r.ok) s.round = (await r.json()).id; } catch { /* retried on the next hole */ } }
 function strip() {
@@ -126,7 +126,7 @@ function strip() {
 function apply(st) {
   if (!S) return; S.state = st; const newHole = st.phase === 'play' && st.hole !== shown.hole; const session = S; shown = { hole: st.phase === 'play' ? st.hole : shown.hole, turnNo: st.turnNo, phase: st.phase }; game.update(st.players);
   if (st.phase === 'score') { game.idle(); strip(); return card(); } if (st.phase === 'final') { game.idle(); hud.hidden = true; return finish(); }
-  hud.hidden = false; screen('', false); const go = () => { if (S !== session || shown.phase !== 'play') return; const cu = S.state, p = cur(); if (!p) return; const mine = S.mine.includes(p.id); strip(); game.turn(p.id, mine); knobs(mine); game.h.fx(p.pos?.fx); $('#knob').style.backgroundImage = `url(${avatar(p.skin, 192)})`; if (multi()) { pop(mine && S.kind === 'net' ? 'Your turn!' : `${p.name}'s turn`, '', 1100); if (mine) sfx('turn'); } tip(mine ? (shots < 3 ? (prefs.style === 'swing' ? 'Drag the course to aim. Roll the big ball back, then flick up!' : 'Drag the course to aim. Pull the big ball back and let go!') : '') : `${p.name} is lining it up…`); void cu; };
+  hud.hidden = false; screen('', false); const go = () => { if (S !== session || shown.phase !== 'play') return; const cu = S.state, p = cur(); if (!p) return; const mine = S.mine.includes(p.id); strip(); game.turn(p.id, mine); knobs(mine); game.h.fx(p.pos?.fx); $('#knob').style.backgroundImage = `url(${avatar(p.skin, 192)})`; if (multi()) { const local = S.kind === 'local', again = local && lastTurn === p.id && p.strokes > 0; lastTurn = p.id; pop(mine && !local ? 'Your turn!' : again ? `${p.name} again!` : `${p.name}'s turn`, !local ? '' : p.strokes ? (st.players.filter(q => !q.done).length > 1 ? 'Farthest from the hole' : 'Last one still playing') : 'Tee off!', local ? 1700 : 1100); if (mine) sfx('turn'); } tip(mine ? (shots < 3 ? (prefs.style === 'swing' ? 'Drag the course to aim. Roll the big ball back, then flick up!' : 'Drag the course to aim. Pull the big ball back and let go!') : '') : `${p.name} is lining it up…`); void cu; };
   if (newHole) { getRound(); const h = S.course.holes[st.hole]; game.load(S.course, st.hole, st.players); knobs(); game.h.fx(null); strip(); $('#pad').classList.remove('on'); tip(''); pop(h.name, h.joke, 3200); game.intro(() => { $('#pop').innerHTML = ''; go(); }); } else go();
 }
 function card() {

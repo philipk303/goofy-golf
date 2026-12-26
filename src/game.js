@@ -35,6 +35,8 @@ export class Game {
   intro(done) { const t = this.lv.tee, c = this.lv.cup; this.mode = 'intro'; this.it = 0; this.iDur = this.calm ? .1 : 3.4; this.iDone = done; this.a = new V3(c.x, c.y, c.z); this.b = new V3(t.x, t.y, t.z); }
   skipIntro() { if (this.mode === 'intro') this.it = Math.max(this.it, this.iDur - .25); }
   update(players) { this.players = players; }
+  /** Straight-line distance from a player's resting ball to the cup, following moving platforms. */
+  toCup(p) { const q = p.pos ? this.sim.toWorld(p.pos) : this.lv.tee, c = this.lv.cup; return Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z); }
   place(p) { const b = this.balls.get(p.id); if (!b) return; const show = !p.done && p.pos && p.id !== this.active; b.o.visible = !!show; if (show) { const q = this.sim.toWorld(p.pos); b.setFx(p.pos.fx); b.set(q.x, q.y, q.z, false, .016); b.hist.length = 0; } }
   turn(id, mine) {
     const p = this.players.find(q => q.id === id); if (!p) return; this.active = id; this.mine = mine; for (const q of this.players) this.place(q);
