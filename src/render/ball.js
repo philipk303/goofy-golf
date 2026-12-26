@@ -26,7 +26,7 @@ export function drawFace(g, id, x, y, r, base = true) {
 }
 /** How each effect looks and what we tell the player about it. */
 export const FX_LOOK = {
-  sticky: { c: '#ff9fd0', name: 'Sticky!', info: 'Slow, but grips steep hills' }, slick: { c: '#ffd633', name: 'Slippery!', info: 'Rolls much farther' }, fire: { c: '#ff7a1f', name: 'On fire!', info: 'Burns hay and gates' },
+  sticky: { c: '#ff9fd0', name: 'Sticky!', info: 'Slow, but climbs hills' }, slick: { c: '#ffd633', name: 'Slippery!', info: 'Rolls much farther' }, fire: { c: '#ff7a1f', name: 'On fire!', info: 'Burns hay and gates' },
   tiny: { c: '#b07bea', name: 'Teeny tiny!', info: 'Fits through mouse holes' }, frost: { c: '#9fe8ff', name: 'Frosty!', info: 'Freezes water so you can cross' }, bubble: { c: '#d6f7ff', name: 'Bubble!', info: 'Tap to pop it' }
 };
 const cache = {};

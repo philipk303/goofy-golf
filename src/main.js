@@ -16,7 +16,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('goofy.' + k, JSON.stringify(v)); } catch { /* private mode */ } }
 };
 const pickOne = a => a[Math.random() * a.length | 0];
-const sillyName = () => pickOne(['Wobbly', 'Captain', 'Sir', 'Turbo', 'Pickle', 'Noodle', 'Dizzy', 'Mega', 'Sleepy', 'Jelly']) + ' ' + pickOne(['Waffle', 'Bean', 'Goose', 'Putt', 'Nugget', 'Sock', 'Toots', 'Llama', 'Taco', 'Muffin']);
+const sillyName = (taken = []) => { let n; do n = pickOne(['Wobbly', 'Captain', 'Sir', 'Turbo', 'Pickle', 'Noodle', 'Dizzy', 'Mega', 'Sleepy', 'Jelly']) + ' ' + pickOne(['Waffle', 'Bean', 'Goose', 'Putt', 'Nugget', 'Sock', 'Toots', 'Llama', 'Taco', 'Muffin']); while (taken.includes(n)); return n; };
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
 const me = store.get('me', null) || { name: sillyName(), skin: pickOne(SKINS).id, pid: uid() }; me.pid ||= uid(); store.set('me', me);
 const prefs = { sound: true, music: true, style: 'pull', ...store.get('prefs', {}) }; setAudio(prefs);
@@ -186,7 +186,7 @@ function home() {
 addEventListener('pointermove', e => { if (view !== 'home' || e.pointerType === 'touch') return; const r = $('.logo')?.getBoundingClientRect(); if (!r) return; const x = e.clientX - r.left - r.width * .4, y = e.clientY - r.top - r.height * .25, l = Math.hypot(x, y) || 1, k = Math.min(1, l / 120); body.style.setProperty('--ex', (x / l * k).toFixed(2)); body.style.setProperty('--ey', (y / l * k).toFixed(2)); });
 
 function editor(p) {
-  return `<div class="whois"><div class="face"><img id="face" src="${avatar(p.skin, 192)}" alt=""><b>${skinById(p.skin).name}</b></div><div><label for="nm">Nickname (not your real name)</label><div class="line"><input type="text" id="nm" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(p.name)}"><button class="x" id="dice" aria-label="Surprise me with a name">${ICON.dice}</button></div></div></div>
+  return `<div class="whois"><div class="face"><img id="face" src="${avatar(p.skin, 192)}" alt=""><b>${skinById(p.skin).name}</b></div><div><label for="nm">Nickname, not your real one</label><div class="line"><input type="text" id="nm" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(p.name)}"><button class="x" id="dice" aria-label="Surprise me with a name">${ICON.dice}</button></div></div></div>
     <div class="skins" role="group" aria-label="Pick your ball">${SKINS.map(s => `<button data-s="${s.id}" class="${s.id === p.skin ? 'on' : ''}" aria-pressed="${s.id === p.skin}"><img src="${avatar(s.id, 128)}" alt=""><span>${s.name}</span></button>`).join('')}</div>`;
 }
 function wireEditor(p) {
@@ -200,13 +200,13 @@ function courses(fn, close = home) { screen('courses', panel('Pick a course', ca
 /** Two golfers called the same thing would share a leaderboard entry, so the later one gets a number. */
 function noTwins(list) { const seen = new Set(); return list.map(p => { const base = p.name; let name = base; for (let i = 2; seen.has(name.toLowerCase()); i++) name = `${base.slice(0, 12)} ${i}`; seen.add(name.toLowerCase()); return { ...p, name }; }); }
 function passPlay() {
-  const list = store.get('gang', null) || [{}, { name: sillyName(), skin: SKINS.find(s => s.id !== me.skin).id }]; list[0] = { name: me.name, skin: me.skin };
+  const list = store.get('gang', null) || [{}, { name: sillyName([me.name]), skin: SKINS.find(s => s.id !== me.skin).id }]; list[0] = { name: me.name, skin: me.skin };
   const keep = () => store.set('gang', list);
   const edit = i => { const p = list[i]; screen('golfer', panel(`Golfer ${i + 1}`, editor(p), '<button class="btn pink" id="ok">Done</button>')); wireEditor(p); click('#ok,#x', () => { if (!i) { me.name = p.name; me.skin = p.skin; store.set('me', me); } keep(); draw(); }); };
   const draw = () => {
     screen('gang', panel('Who is playing?', `<div class="golfers">${list.map((p, i) => `<div><button class="g" data-e="${i}" aria-label="Edit ${esc(p.name)}"><img src="${avatar(p.skin)}" alt=""><b>${esc(p.name)}</b><em>Edit</em></button>${list.length > 2 && i ? `<button class="x" data-r="${i}" aria-label="Remove ${esc(p.name)}">${ICON.x}</button>` : ''}</div>`).join('')}${list.length < 6 ? `<div><button class="g add" id="add">${ICON.plus}<b>Add a golfer</b></button></div>` : ''}</div><p class="note">Everyone tees off, then the ball farthest from the hole plays next. The best score on a hole goes first on the next one.</p>`, '<button class="btn pink" id="go">Pick a course</button>'));
     click('[data-e]', b => edit(+b.dataset.e)); click('[data-r]', b => { list.splice(+b.dataset.r, 1); keep(); draw(); });
-    click('#add', () => { list.push({ name: sillyName(), skin: (SKINS.find(s => !list.some(p => p.skin === s.id)) || SKINS[0]).id }); keep(); draw(); const b = ui.querySelector('.body'); b.scrollTop = b.scrollHeight; });
+    click('#add', () => { list.push({ name: sillyName(list.map(p => p.name)), skin: (SKINS.find(s => !list.some(p => p.skin === s.id)) || SKINS[0]).id }); keep(); draw(); const b = ui.querySelector('.body'); b.scrollTop = b.scrollHeight; });
     click('#go', () => { keep(); courses(c => startLocal(c, noTwins(list)), draw); }); click('#x', home);
   }; draw();
 }

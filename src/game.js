@@ -17,7 +17,7 @@ export class Game {
     this.pr = Math.min(devicePixelRatio || 1, 2); this.cam = new THREE.PerspectiveCamera(55, 1, .1, 220); this.look = new V3(); this.yaw = 0; this.pitch = .52; this.zoom = 1; this.power = 0; this.slow = 0;
     this.dots = Array.from({ length: 16 }, (_, i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(.082 * (1 - i * .035), 10, 8), mat({ c: '#ffffff', flat: true, op: .95 })); d.renderOrder = 5; const o = new THREE.Mesh(d.geometry, OUT); o.scale.setScalar(1.32); d.add(o); return d; });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(.34, .43, 32), new THREE.MeshBasicMaterial({ color: '#ff3f8e', transparent: true, opacity: .9, depthWrite: false, side: 2 })); this.ring.rotation.x = -Math.PI / 2;
-    this.bits = []; this.input(); this.resize(); addEventListener('resize', () => this.resize()); this.last = performance.now();
+    this.bits = []; this.input(); this.resize(); let tall = innerWidth < innerHeight; addEventListener('resize', () => { this.resize(); if (tall !== innerWidth < innerHeight) { tall = !tall; this.drop?.(); } }); /* turning the phone cancels a half-made putt */ this.last = performance.now();
     const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.05, (now - this.last) / 1000); this.last = now; if (this.world && !document.hidden) { this.adapt(dt); this.frame(this.frozen ? 0 : dt); } }; requestAnimationFrame(loop);
     // keep simulating my own shot if the tab is hidden, so friends are not left waiting
     setInterval(() => { if (document.hidden && !this.frozen && this.mode === 'shot') { for (let i = 0; i < 60; i++) this.advance(1 / 60); } }, 1000);
