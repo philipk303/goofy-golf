@@ -16,4 +16,9 @@ test('online: turns, streaming, reconnect, and scores saved at the end', async (
   for (let g = 0; g < 60 && a.room.phase !== 'final'; g++) { const m = a.room.match, k = m.turnNo; if (m.phase === 'score') a.send({ t: 'next' }); else (m.turn === a.me.id ? a : c).send({ t: 'end', n: k, holed: true }); await a.until(x => x.room.match.turnNo !== k || x.room.match.phase !== m.phase); }
   await a.until(x => x.room.ranks); assert.equal(Object.keys(a.room.ranks).length, 2); assert.equal((await app.store.top('sea', 'all', 9)).length, 2); await app.close();
 });
+test('online: the ball farthest from the hole plays next', async () => {
+  const app = await boot(), a = new Bot(app.at), b = new Bot(app.at); await Promise.all([a.up, b.up]); a.send({ t: 'create', name: 'A', pid: 'a' }); await a.until(x => x.me); b.send({ t: 'join', code: a.me.code, name: 'B', pid: 'b' }); await b.until(x => x.room); a.send({ t: 'start' }); await b.until(x => x.room.match);
+  const end = async (p, d) => { const n = a.room.match.turnNo; p.send({ t: 'end', n, d, pos: { x: 0, y: 0, z: 1, plat: -1 } }); await a.until(x => x.room.match.turnNo > n); return a.room.match.turn === a.me.id ? 'a' : 'b'; };
+  assert.equal(await end(a, 3), 'b'); assert.equal(await end(b, 9), 'b'); assert.equal(await end(b, 5), 'b'); assert.equal(await end(b, 2), 'a'); await app.close();
+});
 test('online: a sleepy or missing golfer never blocks the game', async () => { const app = await boot({ rooms: { turnMs: 300, goneMs: 100, scoreMs: 300 } }), a = new Bot(app.at), b = new Bot(app.at); await Promise.all([a.up, b.up]); a.send({ t: 'create', name: 'A', pid: 'a' }); await a.until(x => x.me); b.send({ t: 'join', code: a.me.code, name: 'B', pid: 'b' }); await b.until(x => x.room); a.send({ t: 'start' }); await b.until(x => x.room.match?.turn === b.me.id); a.send({ t: 'leave' }); await b.until(x => x.room.host === b.me.id); await app.close(); });

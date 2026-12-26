@@ -78,8 +78,17 @@ export class Game {
     });
     const up = e => { if (pull?.id === e.pointerId) pullEnd(e.type === 'pointerup'); pts.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom = clamp(this.zoom * (1 + e.deltaY * .001), .6, 2); }, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
-    this.keys = {}; addEventListener('keydown', e => { if (/INPUT|TEXTAREA|BUTTON|SELECT/.test(e.target.tagName) && !(e.target.tagName === 'BUTTON' && this.mode === 'aim' && e.target.closest('#hud'))) return; if (this.mode === 'intro' && (e.key === ' ' || e.key === 'Enter')) return this.skipIntro(); if (this.mode === 'shot' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); this.act(); return; } if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key) && this.mode === 'aim') { e.preventDefault(); if (e.key === ' ' && !this.keys[' ']) this.charge = 0; this.keys[e.key] = true; } if (e.key === 'v') this.over = !this.over; });
-    addEventListener('keyup', e => { if (e.key === ' ' && this.keys[' '] && this.mode === 'aim') this.shoot(this.power); this.keys[e.key] = false; }); addEventListener('blur', () => { this.keys = {}; });
+    cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons) return; let near = false; if (this.mode === 'aim') { const s = new V3(this.sim.x, this.sim.y, this.sim.z).project(this.cam); near = Math.hypot(e.clientX - (s.x + 1) / 2 * innerWidth, e.clientY - (1 - s.y) / 2 * innerHeight) < 44; } cv.style.cursor = near ? 'grab' : this.mode === 'aim' ? 'move' : ''; });
+    // Keyboard. Holding Shift makes aiming fine. Menus get first refusal through hooks.key.
+    const HOLD = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', '+': 'in', '=': 'in', '-': 'out', _: 'out', ' ': 'putt' };
+    this.keys = {}; addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); this.keys.fine = e.shiftKey;
+      if (k === 'escape' && this.keys.putt) { this.keys.putt = false; this.power = 0; this.h.power(0); return; }
+      if (this.h.key?.(k, e)) { e.preventDefault(); return; } if (e.target.tagName === 'BUTTON' && !e.target.closest('#hud')) return;
+      if (k === ' ' || k === 'enter') { if (this.mode === 'intro') { e.preventDefault(); this.skipIntro(); return; } if (this.mode === 'shot') { e.preventDefault(); if (!e.repeat) this.act(); return; } }
+      const h = HOLD[k]; if (h && this.mode === 'aim') { e.preventDefault(); if (h === 'putt' && !this.keys.putt) { if (e.repeat) return; this.charge = 0; } this.keys[h] = true; }
+    });
+    addEventListener('keyup', e => { const h = HOLD[e.key.toLowerCase()]; this.keys.fine = e.shiftKey; if (h === 'putt' && this.keys.putt && this.mode === 'aim') { const p = this.power; this.keys.putt = false; if (p > .04) this.shoot(p); else { this.power = 0; this.h.power(0); } } if (h) this.keys[h] = false; }); addEventListener('blur', () => { if (this.keys.putt) { this.power = 0; this.h.power(0); } this.keys = {}; });
   }
   shoot(p) {
     if (this.mode !== 'aim' || p < .02) return; this.mode = 'shot'; this.over = false; this.pad.classList.remove('on'); this.power = 0; this.h.power(0); this.acc = 0; this.out = []; this.outEv = []; this.sent = 0; this.ended = 0; this.sim.events = [];
@@ -90,7 +99,7 @@ export class Game {
     const s = this.sim; this.acc = Math.min(.1, (this.acc || 0) + dt);
     while (this.acc >= DT) { this.acc -= DT; s.step(); if (this.mode === 'shot' && !this.ended && ++this.tick % 4 === 0) this.record(); }
     if (this.mode !== 'shot') return; const ev = s.events.splice(0); for (const e of ev) { this.react(e); this.outEv.push(this.slim(e)); }
-    if (s.done && !this.ended) { this.record(); this.flush(); this.ended = performance.now(); const res = { holed: s.holed, oob: s.oob, pos: s.holed ? null : s.oob ? s.lastSafe : s.save() }; const wait = s.holed ? 1900 : s.oob ? 1300 : 250; this.after = setTimeout(() => this.h.end(res), wait); if (s.holed) this.celebrate(); this.h.settled?.(res); }
+    if (s.done && !this.ended) { this.record(); this.flush(); this.ended = performance.now(); const res = { holed: s.holed, oob: s.oob, pos: s.holed ? null : s.oob ? s.lastSafe : s.save() }; if (res.pos) res.d = +this.toCup(res).toFixed(2); const wait = s.holed ? 1900 : s.oob ? 1300 : 250; this.after = setTimeout(() => this.h.end(res), wait); if (s.holed) this.celebrate(); this.h.settled?.(res); }
     else if (this.out.length >= 4) this.flush();
   }
   tick = 0;
@@ -126,7 +135,7 @@ export class Game {
     const s = this.sim, W = this.world; let moving = false;
     if (this.mode === 'shot') { this.advance(dt); moving = !s.done; } else if (this.mode === 'watch') { this.watch(dt); moving = !!this.frames?.length; } else { s.t += dt; if (this.active && this.mode === 'aim') s.settle(); }
     if (this.mode === 'aim') {
-      const k = this.keys; if (k.ArrowLeft) this.yaw += dt * .9; if (k.ArrowRight) this.yaw -= dt * .9; if (k.ArrowUp) this.pitch = clamp(this.pitch + dt, .18, 1.25); if (k.ArrowDown) this.pitch = clamp(this.pitch - dt, .18, 1.25); if (k[' ']) { this.charge += dt * .8; const u = this.charge % 2; this.power = u < 1 ? u : 2 - u; this.h.power(this.power); }
+      const k = this.keys, q = k.fine ? .18 : .9; if (k.left) this.yaw += dt * q; if (k.right) this.yaw -= dt * q; if (k.up) this.pitch = clamp(this.pitch + dt, .18, 1.25); if (k.down) this.pitch = clamp(this.pitch - dt, .18, 1.25); if (k.in) this.zoom = clamp(this.zoom - dt * .9, .6, 2); if (k.out) this.zoom = clamp(this.zoom + dt * .9, .6, 2); if (k.left || k.right) this.over = false; if (k.putt) { this.charge += dt * .7; const u = this.charge % 2; this.power = u < 1 ? u : 2 - u; this.h.power(this.power); }
       if (performance.now() - (this.aimT || 0) > 110) { this.aimT = performance.now(); this.h.aim?.({ a: +this.yaw.toFixed(3), p: +this.power.toFixed(2), k: +s.t.toFixed(2), ...(this.lv.knobDefs.length ? { kn: { ...this.lv.knobs } } : {}) }); }
     }
     this.aimDots(); const v = this.view(), b = this.balls.get(this.active);

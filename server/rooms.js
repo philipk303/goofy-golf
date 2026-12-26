@@ -36,10 +36,10 @@ export class Rooms {
     room.touched = Date.now(); const M = room.match, mine = M?.phase === 'play' && M.turn === seat.id;
     switch (m.t) {
       case 'course': if (room.host === seat.id && (!M || M.phase === 'final') && META[m.course]) { room.course = m.course; this.sync(room); } break;
-      case 'start': if (room.host !== seat.id || (M && M.phase !== 'final')) break; room.seats = room.seats.filter(s => s.ws); room.ranks = null; room.began = Date.now(); room.match = new Match(room.course, META[room.course], room.seats); this.turnClock(room); this.sync(room); break;
+      case 'start': if (room.host !== seat.id || (M && M.phase !== 'final')) break; room.seats = room.seats.filter(s => s.ws); room.ranks = null; room.began = Date.now(); room.match = new Match(room.course, META[room.course], room.seats, { away: p => p.dist ?? 1e6 }); this.turnClock(room); this.sync(room); break;
       case 'aim': if (mine && num(m.a) && num(m.p) && num(m.k)) this.cast(room, { t: 'aim', a: m.a, p: m.p, k: m.k, kn: knobs(m.kn), n: M.turnNo }, ws); break;
       case 'fr': if (mine && Array.isArray(m.f) && m.f.length < 60) { room.moving = Date.now(); this.cast(room, { t: 'fr', f: m.f, n: M.turnNo }, ws); } break;
-      case 'end': { if (!mine || m.n !== M.turnNo) break; const p = m.pos, pos = p && num(p.x) && num(p.y) && num(p.z) ? { x: p.x, y: p.y, z: p.z, plat: Number.isInteger(p.plat) ? p.plat : -1, ...(FXS.includes(p.fx) ? { fx: p.fx } : {}), ...(knobs(p.kn) ? { kn: knobs(p.kn) } : {}) } : null; M.shot(seat.id, { holed: m.holed === true, oob: m.oob === true, pos }); this.turnClock(room); this.sync(room); break; }
+      case 'end': { if (!mine || m.n !== M.turnNo) break; const p = m.pos, pos = p && num(p.x) && num(p.y) && num(p.z) ? { x: p.x, y: p.y, z: p.z, plat: Number.isInteger(p.plat) ? p.plat : -1, ...(FXS.includes(p.fx) ? { fx: p.fx } : {}), ...(knobs(p.kn) ? { kn: knobs(p.kn) } : {}) } : null; M.shot(seat.id, { holed: m.holed === true, oob: m.oob === true, pos, d: num(m.d) ? Math.max(0, m.d) : undefined }); this.turnClock(room); this.sync(room); break; }
       case 'next': if (M?.phase === 'score') { M.next(); this.turnClock(room); this.sync(room); this.finish(room); } break;
       case 'emote': if (Number.isInteger(m.e) && m.e >= 0 && m.e < 12) this.cast(room, { t: 'emote', id: seat.id, e: m.e }); break;
       case 'leave': this.leave(room, seat); ws.room = ws.seat = null; break;
@@ -57,7 +57,7 @@ export class Rooms {
       for (const s of room.seats) if (s.ws) s.ws.budget = Math.min(120, s.ws.budget + 40);
       if (!room.seats.some(s => s.ws)) { if (now - room.touched > 10 * 60e3) this.rooms.delete(room.code); continue; } const M = room.match; room.touched = now;
       if (!M || M.phase === 'final') { for (const s of room.seats.filter(s => !s.ws && now - s.gone > 60e3)) this.leave(room, s); continue; }
-      if (M.phase === 'play') { const s = room.seats.find(q => q.id === M.turn), idle = now - Math.max(room.since, room.moving || 0); if (idle > (s?.ws ? this.opt.turnMs : this.opt.goneMs)) { M.shot(M.turn, {}); this.cast(room, { t: 'toast', msg: `${s?.name || 'A golfer'} dozed off. Next!` }); this.turnClock(room); this.sync(room); } }
+      if (M.phase === 'play') { const s = room.seats.find(q => q.id === M.turn), idle = now - Math.max(room.since, room.moving || 0); if (idle > (s?.ws ? this.opt.turnMs : this.opt.goneMs)) { M.shot(M.turn, { nap: true }); this.cast(room, { t: 'toast', msg: `${s?.name || 'A golfer'} dozed off. Next!` }); this.turnClock(room); this.sync(room); } }
       else if (M.phase === 'score' && now - room.since > this.opt.scoreMs) { M.next(); this.turnClock(room); this.sync(room); this.finish(room); }
     }
   }

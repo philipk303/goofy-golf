@@ -18,7 +18,7 @@ export class Match {
   advance(i) {
     const n = this.players.length; this.turnNo++;
     if (this.away) {
-      const live = this.tee.map(id => this.get(id)).filter(p => !p.done && !p.left); let next = live.find(p => !p.strokes);
+      const all = this.tee.map(id => this.get(id)).filter(p => !p.done && !p.left), awake = all.filter(p => !(p.nap >= this.turnNo)), live = awake.length ? awake : all; let next = live.find(p => !p.strokes);
       if (!next && live.length) { const d = live.map(p => this.away(p)); next = live[d.indexOf(Math.max(...d))]; }
       this.turn = next?.id ?? null; if (!next) this.phase = 'score'; return;
     }
@@ -26,10 +26,11 @@ export class Match {
     this.turn = null; this.phase = 'score';
   }
   finish(p, score) { p.done = true; p.strokes = score; p.scores[this.hole] = score; }
-  /** Result of one shot: { holed, oob, pos }. An out-of-bounds ball costs one extra stroke. */
+  /** Result of one shot: { holed, oob, pos, d (distance left to the cup), nap (timed out: let the others play first) }. An out-of-bounds ball costs one extra stroke. */
   shot(id, r) {
     const p = this.get(id); if (this.phase !== 'play' || this.turn !== id || !p) return false;
-    p.strokes += r.oob ? 2 : 1; if (r.pos) p.pos = r.pos;
+    p.strokes += r.oob ? 2 : 1; if (r.pos) { p.pos = r.pos; p.dist = r.d; }
+    if (r.nap) p.nap = this.turnNo + this.players.filter(q => q !== p && !q.done && !q.left).length;
     if (r.holed) this.finish(p, Math.min(p.strokes, LIMIT)); else if (p.strokes >= LIMIT) this.finish(p, LIMIT);
     this.advance(this.players.indexOf(p) + 1); return true;
   }

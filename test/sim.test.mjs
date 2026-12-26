@@ -10,6 +10,10 @@ test('same-device golf order: tee off, then farthest plays, best score has the h
   assert.equal(m.turn, 'a', 'farthest away'); m.shot('a', at(7)); assert.equal(m.turn, 'a', 'still farthest, so plays again'); m.shot('a', at(18)); assert.equal(m.turn, 'c'); m.shot('c', { holed: true }); assert.equal(m.turn, 'b'); m.shot('b', { oob: true, ...at(15) }); assert.equal(m.turn, 'b'); m.shot('b', { holed: true }); assert.equal(m.turn, 'a'); m.shot('a', { holed: true });
   assert.equal(m.phase, 'score'); assert.deepEqual(['a', 'b', 'c'].map(i => m.get(i).scores[0]), [4, 4, 2]); m.next(); assert.equal(m.turn, 'c'); m.shot('c', at(3)); assert.equal(m.turn, 'a', 'ties keep the earlier order'); m.leave('a'); assert.equal(m.turn, 'b');
 });
+test('a golfer who times out does not hog the turn', () => {
+  const m = new Match('snack', [2], ['a', 'b', 'c'].map(id => ({ id })), { away: p => p.dist ?? 1e6 }), pos = { x: 0, y: 0, z: 0 }; m.shot('a', { nap: true }); m.shot('b', { pos, d: 5 }); m.shot('c', { pos, d: 4 }); assert.equal(m.turn, 'a'); m.shot('a', { nap: true });
+  assert.equal(m.turn, 'b'); m.shot('b', { pos, d: 4.5 }); assert.equal(m.turn, 'b'); m.shot('b', { pos, d: 1 }); assert.equal(m.turn, 'a'); m.shot('a', { nap: true }); m.shot('c', { holed: true }); m.shot('b', { holed: true }); assert.equal(m.turn, 'a', 'last one left still gets to play');
+});
 test('turn order, penalties, limit and leaving', () => {
   const m = new Match('snack', [2, 3], [{ id: 'a' }, { id: 'b' }, { id: 'c' }]); assert.equal(m.turn, 'a'); assert.equal(m.shot('b', {}), false); m.shot('a', { oob: true }); assert.equal(m.get('a').strokes, 2); assert.equal(m.turn, 'b'); m.shot('b', { holed: true }); assert.equal(m.turn, 'c'); m.shot('c', {}); assert.equal(m.turn, 'a'); m.leave('a'); assert.equal(m.turn, 'c'); for (let i = 0; i < 9; i++) m.shot('c', {}); assert.equal(m.phase, 'score'); assert.equal(m.get('c').scores[0], LIMIT);
   m.next(); assert.equal(m.hole, 1); assert.equal(m.turn, 'b'); m.shot('b', { holed: true }); m.shot('c', { holed: true }); m.next(); assert.equal(m.phase, 'final'); assert.deepEqual(m.get('a').scores, [LIMIT, LIMIT]);
