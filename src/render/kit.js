@@ -68,7 +68,9 @@ export class Kit {
     if (stroke) { g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = stroke; g.strokeText(str, w / 2, 68); }
     g.fillStyle = color; g.fillText(str, w / 2, 68);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; this.own.push(t);
-    const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide }); this.own.push(mt);
+    const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }); this.own.push(mt);
+    /* readable from behind too, not mirrored (one pass, or three.js flips which side counts as the front) */
+    mt.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D( map, vec2( gl_FrontFacing ? vMapUv.x : 1. - vMapUv.x, vMapUv.y ) );'); };
     const m = new THREE.Mesh(this.own3(new THREE.PlaneGeometry(size * w / 130, size)), mt); return m;
   }
   g(...kids) { const g = new THREE.Group(); for (const c of kids) if (c) g.add(c); return g; }

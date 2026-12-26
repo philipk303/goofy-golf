@@ -86,7 +86,7 @@ input[type=text]:focus{border-color:var(--pink);outline:0}
 .best{position:absolute;right:-5px;top:-5px;font:400 15px/1 var(--fun);background:var(--sun);color:var(--ink);border-radius:99px;padding:7px 11px 8px;transform:rotate(5deg);box-shadow:0 3px 0 rgba(45,35,80,.35)}
 @media(hover:hover){.card:hover{transform:translateY(-4px) rotate(-.6deg)}.card:nth-child(2n):hover{transform:translateY(-4px) rotate(.6deg)}.card:hover .pic img{transform:scale(1.07)}.card:active,.card:nth-child(2n):active{transform:translateY(5px)}}
 @media(min-width:620px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.wide .pic{aspect-ratio:16/10}}
-.wide .pic{max-height:27vh;width:100%}
+.wide .pic{max-height:min(27vh,calc(50vh - 200px));min-height:92px;width:100%}
 
 /* settings, help */
 .set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;font-size:18px}
